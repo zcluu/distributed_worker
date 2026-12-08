@@ -1,0 +1,416 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="1440" height="980" viewBox="0 0 1440 980"
+     role="img" aria-labelledby="dw-title dw-desc">
+  <title id="dw-title">DistributedWorker architecture overview</title>
+  <desc id="dw-desc">Terminal-first multi-host experiment runner coordinated through one shared filesystem root, with CLI, TUI, and optional Web clients, autonomous Worker Agents, and isolated attempt directories.</desc>
+
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#050914"/>
+      <stop offset="0.55" stop-color="#070d1a"/>
+      <stop offset="1" stop-color="#0b1424"/>
+    </linearGradient>
+    <linearGradient id="panel" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#0e182c"/>
+      <stop offset="1" stop-color="#0a1120"/>
+    </linearGradient>
+    <linearGradient id="hubFill" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#0a2030"/>
+      <stop offset="0.5" stop-color="#081724"/>
+      <stop offset="1" stop-color="#071320"/>
+    </linearGradient>
+    <linearGradient id="logo" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#22d3ee"/>
+      <stop offset="1" stop-color="#3b82f6"/>
+    </linearGradient>
+    <linearGradient id="rule" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#22d3ee" stop-opacity="0"/>
+      <stop offset="0.5" stop-color="#22d3ee" stop-opacity="0.55"/>
+      <stop offset="1" stop-color="#22d3ee" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="cyan" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#22d3ee" stop-opacity="0.55"/>
+      <stop offset="1" stop-color="#22d3ee"/>
+    </linearGradient>
+    <linearGradient id="violet" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#a78bfa" stop-opacity="0.55"/>
+      <stop offset="1" stop-color="#a78bfa"/>
+    </linearGradient>
+    <linearGradient id="amber" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#fbbf24" stop-opacity="0.55"/>
+      <stop offset="1" stop-color="#fbbf24"/>
+    </linearGradient>
+    <linearGradient id="blue" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#60a5fa" stop-opacity="0.55"/>
+      <stop offset="1" stop-color="#60a5fa"/>
+    </linearGradient>
+    <radialGradient id="glowCyan" cx="0.5" cy="0.5" r="0.5">
+      <stop offset="0" stop-color="#22d3ee" stop-opacity="0.16"/>
+      <stop offset="1" stop-color="#22d3ee" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="glowBlue" cx="0.5" cy="0.5" r="0.5">
+      <stop offset="0" stop-color="#3b82f6" stop-opacity="0.14"/>
+      <stop offset="1" stop-color="#3b82f6" stop-opacity="0"/>
+    </radialGradient>
+    <pattern id="grid" width="40" height="40" patternUnits="userSpaceOnUse">
+      <path d="M40 0H0V40" fill="none" stroke="#93c5fd" stroke-opacity="0.045" stroke-width="1"/>
+    </pattern>
+    <filter id="shadow" x="-30%" y="-30%" width="160%" height="170%">
+      <feDropShadow dx="0" dy="12" stdDeviation="18" flood-color="#000000" flood-opacity="0.45"/>
+    </filter>
+    <filter id="soft" x="-40%" y="-40%" width="180%" height="180%">
+      <feDropShadow dx="0" dy="6" stdDeviation="10" flood-color="#000000" flood-opacity="0.35"/>
+    </filter>
+    <marker id="arrow-cyan" markerWidth="9" markerHeight="9" refX="7.5" refY="3" orient="auto">
+      <path d="M0 0L7.5 3L0 6Z" fill="#22d3ee"/>
+    </marker>
+    <marker id="arrow-violet" markerWidth="9" markerHeight="9" refX="7.5" refY="3" orient="auto">
+      <path d="M0 0L7.5 3L0 6Z" fill="#a78bfa"/>
+    </marker>
+    <marker id="arrow-amber" markerWidth="9" markerHeight="9" refX="7.5" refY="3" orient="auto">
+      <path d="M0 0L7.5 3L0 6Z" fill="#fbbf24"/>
+    </marker>
+    <marker id="arrow-blue" markerWidth="9" markerHeight="9" refX="7.5" refY="3" orient="auto">
+      <path d="M0 0L7.5 3L0 6Z" fill="#60a5fa"/>
+    </marker>
+    <style>
+      .sans { font-family: Inter, "Segoe UI", "Noto Sans SC", "PingFang SC", "Microsoft YaHei", sans-serif; }
+      .mono { font-family: "JetBrains Mono", "SFMono-Regular", Consolas, "Liberation Mono", monospace; }
+      .title { font-size: 30px; font-weight: 700; fill: #f8fafc; letter-spacing: 0.3px; }
+      .subtitle { font-size: 14.5px; fill: #94a3b8; }
+      .eyebrow { font-size: 10.5px; font-weight: 650; fill: #64748b; letter-spacing: 2.6px; }
+      .card-title { font-size: 16px; font-weight: 650; fill: #e2e8f0; letter-spacing: 0.2px; }
+      .card-sub { font-size: 11.5px; fill: #8fa3bb; }
+      .chip { font-size: 9.5px; fill: #a9bad0; }
+      .pill { font-size: 9px; font-weight: 700; letter-spacing: 0.9px; }
+      .hub-name { font-size: 20px; font-weight: 700; fill: #e0f2fe; letter-spacing: 1px; }
+      .hub-sub { font-size: 11px; fill: #7dd3fc; letter-spacing: 0.4px; }
+      .tree { font-size: 12px; }
+      .arrow-label { font-size: 10px; font-weight: 600; fill: #cbd5e1; letter-spacing: 0.4px; }
+      .step-title { font-size: 11.5px; font-weight: 700; fill: #dbe7f5; letter-spacing: 0.8px; }
+      .step-sub { font-size: 10px; fill: #7c8da6; }
+      .foot { font-size: 10.5px; fill: #5c6b82; }
+    </style>
+  </defs>
+
+  <!-- background -->
+  <rect width="1440" height="980" fill="url(#bg)"/>
+  <rect width="1440" height="980" fill="url(#grid)"/>
+  <ellipse cx="720" cy="470" rx="470" ry="360" fill="url(#glowCyan)"/>
+  <ellipse cx="1160" cy="420" rx="330" ry="300" fill="url(#glowBlue)"/>
+  <circle cx="720" cy="480" r="300" fill="none" stroke="#22d3ee" stroke-opacity="0.045"/>
+  <circle cx="720" cy="480" r="382" fill="none" stroke="#22d3ee" stroke-opacity="0.022"/>
+
+  <!-- header -->
+  <g class="sans">
+    <rect x="64" y="44" width="46" height="46" rx="13" fill="url(#logo)" opacity="0.16"/>
+    <rect x="64" y="44" width="46" height="46" rx="13" fill="none" stroke="#22d3ee" stroke-opacity="0.65"/>
+    <circle cx="79" cy="59" r="3.2" fill="#67e8f9"/>
+    <circle cx="95" cy="75" r="3.2" fill="#93c5fd"/>
+    <circle cx="77" cy="78" r="3.2" fill="#67e8f9" opacity="0.55"/>
+    <path d="M79 59L95 75M79 59L77 78M77 78L95 75" fill="none" stroke="#a5f3fc" stroke-width="1.3" stroke-opacity="0.7"/>
+
+    <text class="title" x="128" y="72">DistributedWorker</text>
+    <text class="subtitle" x="128" y="96">Multi-host experiment runner · one shared filesystem</text>
+
+    <rect x="1160" y="50" width="216" height="38" rx="19" fill="#0c1a2f" stroke="#1d3550"/>
+    <circle cx="1181" cy="69" r="3.6" fill="#34d399"/>
+    <text class="mono" x="1194" y="73" font-size="11" fill="#93c5fd">v0.1.0</text>
+    <text class="mono" x="1252" y="73" font-size="10.5" fill="#64748b">public alpha</text>
+    <circle cx="1352" cy="69" r="2.4" fill="#22d3ee" opacity="0.8"/>
+
+    <rect x="64" y="126" width="1312" height="1" fill="url(#rule)"/>
+  </g>
+
+  <!-- section labels -->
+  <g class="sans eyebrow">
+    <text x="64" y="176">CLIENTS</text>
+    <text x="720" y="176" text-anchor="middle">SHARED STATE</text>
+    <text x="1080" y="176">WORKERS</text>
+  </g>
+
+  <!-- left client cards -->
+  <g class="sans">
+    <!-- dw run -->
+    <g filter="url(#soft)">
+      <rect x="64" y="196" width="296" height="148" rx="18" fill="url(#panel)" stroke="#1c2b44"/>
+      <rect x="64" y="216" width="3" height="108" rx="1.5" fill="url(#cyan)"/>
+      <rect x="86" y="220" width="42" height="42" rx="11" fill="#0c1b2e" stroke="#155e75" stroke-opacity="0.7"/>
+      <path d="M99 236L105 241L99 246" fill="none" stroke="#22d3ee" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+      <path d="M109 247H117" stroke="#22d3ee" stroke-width="2" stroke-linecap="round"/>
+      <text class="card-title" x="146" y="245">dw run / dw-run</text>
+      <text class="card-sub" x="146" y="267">Publish argv · follow logs</text>
+      <rect x="146" y="292" width="98" height="24" rx="8" fill="#0b1728" stroke="#1c3048"/>
+      <text class="chip mono" x="156" y="308">atomic publish</text>
+      <rect x="252" y="292" width="92" height="24" rx="8" fill="#0b1728" stroke="#1c3048"/>
+      <text class="chip mono" x="262" y="308">exit status</text>
+    </g>
+
+    <!-- TUI -->
+    <g filter="url(#soft)">
+      <rect x="64" y="356" width="296" height="148" rx="18" fill="url(#panel)" stroke="#1c2b44"/>
+      <rect x="64" y="376" width="3" height="108" rx="1.5" fill="url(#violet)"/>
+      <rect x="86" y="380" width="42" height="42" rx="11" fill="#151329" stroke="#5b21b6" stroke-opacity="0.65"/>
+      <rect x="99" y="392" width="7" height="7" rx="1.5" fill="#a78bfa"/>
+      <rect x="109" y="392" width="7" height="7" rx="1.5" fill="#a78bfa" opacity="0.45"/>
+      <rect x="99" y="402" width="7" height="7" rx="1.5" fill="#a78bfa" opacity="0.45"/>
+      <rect x="109" y="402" width="7" height="7" rx="1.5" fill="#a78bfa"/>
+      <text class="card-title" x="146" y="405">dw console</text>
+      <text class="card-sub" x="146" y="427">Tasks · Workers · Attempts · Logs</text>
+      <rect x="146" y="452" width="100" height="24" rx="8" fill="#0b1728" stroke="#1c3048"/>
+      <text class="chip mono" x="156" y="468">reads DW_ROOT</text>
+      <rect x="254" y="452" width="62" height="24" rx="8" fill="#0b1728" stroke="#1c3048"/>
+      <text class="chip mono" x="264" y="468">no API</text>
+    </g>
+
+    <!-- Web / API -->
+    <g filter="url(#soft)">
+      <rect x="64" y="516" width="296" height="148" rx="18" fill="url(#panel)" stroke="#1c2b44"/>
+      <rect x="64" y="536" width="3" height="108" rx="1.5" fill="url(#amber)"/>
+      <rect x="86" y="540" width="42" height="42" rx="11" fill="#1c1608" stroke="#92400e" stroke-opacity="0.7"/>
+      <circle cx="107" cy="561" r="9" fill="none" stroke="#fbbf24" stroke-width="1.6"/>
+      <ellipse cx="107" cy="561" rx="4" ry="9" fill="none" stroke="#fbbf24" stroke-width="1.2" stroke-opacity="0.8"/>
+      <path d="M98 561H116" stroke="#fbbf24" stroke-width="1.2" stroke-opacity="0.8"/>
+      <text class="card-title" x="146" y="565">dw web / REST</text>
+      <text class="card-sub" x="146" y="587">Optional HTTP console / API</text>
+      <rect x="146" y="612" width="94" height="24" rx="8" fill="#0b1728" stroke="#1c3048"/>
+      <text class="chip mono" x="156" y="628">bearer token</text>
+      <rect x="248" y="612" width="78" height="24" rx="8" fill="#0b1728" stroke="#1c3048"/>
+      <text class="chip mono" x="258" y="628">on-demand</text>
+    </g>
+
+    <!-- adapter note -->
+    <rect x="64" y="684" width="296" height="96" rx="16" fill="#081120" stroke="#1e293b" stroke-dasharray="5 6"/>
+    <circle cx="86" cy="708" r="4" fill="#22d3ee" opacity="0.8"/>
+    <text class="card-title" x="100" y="713" font-size="12.5">Adapters, not control plane</text>
+    <text class="card-sub" x="86" y="738">Stopping the TUI or Web service never stops</text>
+    <text class="card-sub" x="86" y="756">Agents, claims, or running workloads.</text>
+  </g>
+
+  <!-- left arrows -->
+  <g fill="none" stroke-linecap="round">
+    <path d="M362 270H486" stroke="url(#cyan)" stroke-width="1.8" marker-end="url(#arrow-cyan)"/>
+    <path d="M362 430H486" stroke="url(#violet)" stroke-width="1.8" marker-end="url(#arrow-violet)"/>
+    <path d="M362 590H486" stroke="url(#amber)" stroke-width="1.8" marker-end="url(#arrow-amber)"/>
+  </g>
+  <g class="sans arrow-label" text-anchor="middle" fill="#dbe7f5">
+    <text x="424" y="258">publish</text>
+    <text x="424" y="418">control</text>
+    <text x="424" y="578">inspect</text>
+  </g>
+
+  <!-- shared root hub -->
+  <g class="sans">
+    <rect x="492" y="196" width="456" height="564" rx="28" fill="url(#hubFill)" stroke="#164e63" filter="url(#shadow)"/>
+    <rect x="492" y="196" width="456" height="564" rx="28" fill="none" stroke="#22d3ee" stroke-opacity="0.08"/>
+
+    <!-- database glyph -->
+    <g stroke="#22d3ee" stroke-width="1.5" fill="none">
+      <ellipse cx="528" cy="232" rx="11" ry="4.5" fill="#0e3a4a" fill-opacity="0.7"/>
+      <path d="M517 232V256M539 232V256"/>
+      <path d="M517 256C517 258.5 521.9 260.5 528 260.5C534.1 260.5 539 258.5 539 256"/>
+      <path d="M517 244C517 246.5 521.9 248.5 528 248.5C534.1 248.5 539 246.5 539 244" stroke-opacity="0.55"/>
+    </g>
+    <text class="hub-name mono" x="556" y="242">DW_ROOT</text>
+    <text class="hub-sub" x="556" y="262">single source of truth · shared mount</text>
+    <rect x="822" y="218" width="102" height="24" rx="12" fill="#07202b" stroke="#155e75"/>
+    <text class="mono" x="873" y="234" font-size="9.5" fill="#67e8f9" text-anchor="middle">no broker</text>
+
+    <!-- directory tree -->
+    <rect x="516" y="286" width="408" height="232" rx="14" fill="#071120" stroke="#14243c"/>
+    <g class="mono tree">
+      <text x="534" y="314" fill="#7dd3fc">DW_ROOT/</text>
+      <text x="534" y="340" fill="#64748b">├─</text>
+      <text x="560" y="340" fill="#93c5fd">tasks/</text>
+      <text x="606" y="340" fill="#7c8da6">&lt;task-id&gt;/spec.json</text>
+      <text x="534" y="365" fill="#64748b">├─</text>
+      <text x="560" y="365" fill="#93c5fd">tasks/</text>
+      <text x="606" y="365" fill="#7c8da6">&lt;task-id&gt;/state.json</text>
+      <text x="534" y="390" fill="#64748b">├─</text>
+      <text x="560" y="390" fill="#a5b4fc">attempts/</text>
+      <text x="630" y="390" fill="#7c8da6">0001-att_…/logs/</text>
+      <text x="534" y="415" fill="#64748b">├─</text>
+      <text x="560" y="415" fill="#93c5fd">workers/</text>
+      <text x="624" y="415" fill="#7c8da6">&lt;worker-id&gt;/heartbeat.json</text>
+      <text x="534" y="440" fill="#64748b">├─</text>
+      <text x="560" y="440" fill="#93c5fd">claims/</text>
+      <text x="616" y="440" fill="#7c8da6">&lt;task-id&gt;/owner.json</text>
+      <text x="534" y="465" fill="#64748b">└─</text>
+      <text x="560" y="465" fill="#fcd34d">events/</text>
+      <text x="616" y="465" fill="#7c8da6">2026-12/&lt;event&gt;.jsonl</text>
+    </g>
+
+    <!-- coordination primitives -->
+    <text class="eyebrow" x="516" y="552">COORDINATION PRIMITIVES</text>
+    <g class="mono">
+      <rect x="516" y="566" width="96" height="34" rx="9" fill="#0a1a2b" stroke="#1b3a4f"/>
+      <text x="564" y="587" font-size="11" fill="#67e8f9" text-anchor="middle">mkdir</text>
+      <rect x="620" y="566" width="96" height="34" rx="9" fill="#0a1a2b" stroke="#1b3a4f"/>
+      <text x="668" y="587" font-size="11" fill="#67e8f9" text-anchor="middle">rename</text>
+      <rect x="724" y="566" width="96" height="34" rx="9" fill="#0a1a2b" stroke="#1b3a4f"/>
+      <text x="772" y="587" font-size="11" fill="#67e8f9" text-anchor="middle">flock</text>
+      <rect x="828" y="566" width="96" height="34" rx="9" fill="#0a1a2b" stroke="#1b3a4f"/>
+      <text x="876" y="587" font-size="11" fill="#67e8f9" text-anchor="middle">token</text>
+    </g>
+
+    <rect x="516" y="622" width="408" height="1" fill="#16263d"/>
+    <text class="card-sub" x="516" y="650">Each Attempt writes to its own directory —</text>
+    <text class="card-sub" x="516" y="668">logs, stdout/stderr and results are never overwritten.</text>
+    <text class="card-sub" x="516" y="700" fill="#64748b">Clock-gated registration · session token · lease heartbeat</text>
+    <text class="card-sub" x="516" y="730" fill="#64748b">All hosts must see this path at the same absolute location.</text>
+  </g>
+
+  <!-- worker bus -->
+  <path d="M1048 250V640" stroke="#22344f" stroke-width="2" stroke-linecap="round"/>
+  <circle cx="1048" cy="270" r="3.2" fill="#0b1424" stroke="#3b82f6"/>
+  <circle cx="1048" cy="430" r="3.2" fill="#0b1424" stroke="#3b82f6"/>
+  <circle cx="1048" cy="590" r="3.2" fill="#0b1424" stroke="#3b82f6"/>
+  <path d="M1048 270H1080" stroke="#34d399" stroke-width="1.5" stroke-opacity="0.55"/>
+  <path d="M1048 430H1080" stroke="#60a5fa" stroke-width="1.5" stroke-opacity="0.55"/>
+  <path d="M1048 590H1080" stroke="#fbbf24" stroke-width="1.5" stroke-opacity="0.55"/>
+
+  <path d="M950 404H1044" fill="none" stroke="url(#cyan)" stroke-width="1.8" marker-end="url(#arrow-cyan)"/>
+  <path d="M1044 500H958" fill="none" stroke="url(#blue)" stroke-width="1.8" marker-end="url(#arrow-blue)"/>
+  <g class="sans arrow-label" fill="#dbe7f5">
+    <text x="956" y="394">claim · heartbeat</text>
+    <text x="956" y="490">logs · results</text>
+  </g>
+
+  <!-- worker cards -->
+  <g class="sans">
+    <!-- Worker A -->
+    <g filter="url(#soft)">
+      <rect x="1080" y="196" width="296" height="148" rx="18" fill="url(#panel)" stroke="#1c2b44"/>
+      <rect x="1080" y="216" width="3" height="108" rx="1.5" fill="url(#cyan)"/>
+      <rect x="1102" y="220" width="42" height="42" rx="11" fill="#0b1d1a" stroke="#065f46" stroke-opacity="0.7"/>
+      <rect x="1113" y="233" width="20" height="16" rx="3" fill="none" stroke="#34d399" stroke-width="1.4"/>
+      <path d="M1117 229V233M1120 229V233M1123 229V233M1117 249V253M1120 249V253M1123 249V253M1109 237H1113M1109 240H1113M1109 243H1113M1129 237H1133M1129 240H1133M1129 243H1133" stroke="#34d399" stroke-width="1.1" stroke-linecap="round"/>
+      <text class="card-title" x="1162" y="245">Worker A</text>
+      <text class="card-sub" x="1162" y="267">gpu-01 · 8 × A100</text>
+      <rect x="1280" y="214" width="76" height="22" rx="11" fill="#06251c" stroke="#065f46"/>
+      <circle cx="1292" cy="225" r="3" fill="#34d399"/>
+      <text class="pill" x="1302" y="228" fill="#6ee7b7">ONLINE</text>
+      <g class="mono">
+        <rect x="1102" y="296" width="72" height="24" rx="8" fill="#0b1728" stroke="#1c3048"/>
+        <text x="1138" y="312" font-size="9.5" fill="#a9bad0" text-anchor="middle">3 GPU</text>
+        <rect x="1180" y="296" width="54" height="24" rx="8" fill="#0b1728" stroke="#1c3048"/>
+        <text x="1207" y="312" font-size="9.5" fill="#a9bad0" text-anchor="middle">32 CPU</text>
+        <rect x="1240" y="296" width="64" height="24" rx="8" fill="#0b1728" stroke="#1c3048"/>
+        <text x="1272" y="312" font-size="9.5" fill="#a9bad0" text-anchor="middle">256 GiB</text>
+      </g>
+      <g fill="#34d399" opacity="0.75">
+        <rect x="1316" y="310" width="3" height="6" rx="1.5"/>
+        <rect x="1321" y="306" width="3" height="10" rx="1.5"/>
+        <rect x="1326" y="302" width="3" height="14" rx="1.5"/>
+        <rect x="1331" y="307" width="3" height="9" rx="1.5"/>
+        <rect x="1336" y="300" width="3" height="16" rx="1.5"/>
+        <rect x="1341" y="305" width="3" height="11" rx="1.5"/>
+      </g>
+    </g>
+
+    <!-- Worker B -->
+    <g filter="url(#soft)">
+      <rect x="1080" y="356" width="296" height="148" rx="18" fill="url(#panel)" stroke="#1c2b44"/>
+      <rect x="1080" y="376" width="3" height="108" rx="1.5" fill="url(#blue)"/>
+      <rect x="1102" y="380" width="42" height="42" rx="11" fill="#0b182c" stroke="#1d4ed8" stroke-opacity="0.7"/>
+      <rect x="1113" y="393" width="20" height="16" rx="3" fill="none" stroke="#60a5fa" stroke-width="1.4"/>
+      <path d="M1117 389V393M1120 389V393M1123 389V393M1117 409V413M1120 409V413M1123 409V413M1109 397H1113M1109 400H1113M1109 403H1113M1129 397H1133M1129 400H1133M1129 403H1133" stroke="#60a5fa" stroke-width="1.1" stroke-linecap="round"/>
+      <text class="card-title" x="1162" y="405">Worker B</text>
+      <text class="card-sub" x="1162" y="427">gpu-02 · 4 × H100</text>
+      <rect x="1280" y="374" width="76" height="22" rx="11" fill="#0a1a33" stroke="#1d4ed8"/>
+      <circle cx="1292" cy="385" r="3" fill="#60a5fa"/>
+      <text class="pill" x="1302" y="388" fill="#93c5fd">RUNNING</text>
+      <g class="mono">
+        <rect x="1102" y="456" width="58" height="24" rx="8" fill="#0b1728" stroke="#1c3048"/>
+        <text x="1131" y="472" font-size="9.5" fill="#a9bad0" text-anchor="middle">1 task</text>
+        <rect x="1166" y="456" width="54" height="24" rx="8" fill="#0b1728" stroke="#1c3048"/>
+        <text x="1193" y="472" font-size="9.5" fill="#a9bad0" text-anchor="middle">24 CPU</text>
+        <rect x="1226" y="456" width="64" height="24" rx="8" fill="#0b1728" stroke="#1c3048"/>
+        <text x="1258" y="472" font-size="9.5" fill="#a9bad0" text-anchor="middle">128 GiB</text>
+      </g>
+      <g fill="#60a5fa" opacity="0.8">
+        <rect x="1304" y="470" width="3" height="7" rx="1.5"/>
+        <rect x="1309" y="466" width="3" height="11" rx="1.5"/>
+        <rect x="1314" y="462" width="3" height="15" rx="1.5"/>
+        <rect x="1319" y="468" width="3" height="9" rx="1.5"/>
+        <rect x="1324" y="460" width="3" height="17" rx="1.5"/>
+        <rect x="1329" y="465" width="3" height="12" rx="1.5"/>
+        <rect x="1334" y="470" width="3" height="7" rx="1.5"/>
+      </g>
+    </g>
+
+    <!-- Worker C -->
+    <g filter="url(#soft)">
+      <rect x="1080" y="516" width="296" height="148" rx="18" fill="url(#panel)" stroke="#1c2b44"/>
+      <rect x="1080" y="536" width="3" height="108" rx="1.5" fill="url(#amber)"/>
+      <rect x="1102" y="540" width="42" height="42" rx="11" fill="#1c1608" stroke="#92400e" stroke-opacity="0.7"/>
+      <rect x="1113" y="553" width="20" height="16" rx="3" fill="none" stroke="#fbbf24" stroke-width="1.4"/>
+      <path d="M1117 549V553M1120 549V553M1123 549V553M1117 569V573M1120 569V573M1123 569V573M1109 557H1113M1109 560H1113M1109 563H1113M1129 557H1133M1129 560H1133M1129 563H1133" stroke="#fbbf24" stroke-width="1.1" stroke-linecap="round"/>
+      <text class="card-title" x="1162" y="565">Worker C</text>
+      <text class="card-sub" x="1162" y="587">gpu-03 · 2 × A100</text>
+      <rect x="1280" y="534" width="76" height="22" rx="11" fill="#261a06" stroke="#92400e"/>
+      <circle cx="1292" cy="545" r="3" fill="#fbbf24"/>
+      <text class="pill" x="1302" y="548" fill="#fcd34d">DRAINING</text>
+      <g class="mono">
+        <rect x="1102" y="616" width="64" height="24" rx="8" fill="#0b1728" stroke="#1c3048"/>
+        <text x="1134" y="632" font-size="9.5" fill="#a9bad0" text-anchor="middle">0 GPU</text>
+        <rect x="1172" y="616" width="54" height="24" rx="8" fill="#0b1728" stroke="#1c3048"/>
+        <text x="1199" y="632" font-size="9.5" fill="#a9bad0" text-anchor="middle">16 CPU</text>
+        <rect x="1232" y="616" width="56" height="24" rx="8" fill="#0b1728" stroke="#1c3048"/>
+        <text x="1260" y="632" font-size="9.5" fill="#a9bad0" text-anchor="middle">64 GiB</text>
+      </g>
+      <path d="M1310 630V616M1320 630V620M1330 630V612M1340 630V622" stroke="#fbbf24" stroke-width="2" stroke-linecap="round" opacity="0.6"/>
+    </g>
+
+    <!-- worker note -->
+    <rect x="1080" y="684" width="296" height="96" rx="16" fill="#081120" stroke="#1e293b" stroke-dasharray="5 6"/>
+    <circle cx="1102" cy="708" r="4" fill="#60a5fa" opacity="0.85"/>
+    <text class="card-title" x="1116" y="713" font-size="12.5">Autonomous by design</text>
+    <text class="card-sub" x="1102" y="738">No database, broker, or HTTP dependency.</text>
+    <text class="card-sub" x="1102" y="756">Agents claim, supervise and write back directly.</text>
+  </g>
+
+  <!-- execution model -->
+  <g class="sans">
+    <rect x="64" y="800" width="1312" height="108" rx="22" fill="url(#panel)" stroke="#1c2b44" filter="url(#soft)"/>
+    <text class="eyebrow" x="88" y="832">EXECUTION MODEL</text>
+    <path d="M88 858H1352" stroke="#16263d" stroke-width="1"/>
+
+    <g>
+      <circle cx="104" cy="858" r="14" fill="#0b2030" stroke="#155e75"/>
+      <text class="mono" x="104" y="862" font-size="9.5" fill="#67e8f9" text-anchor="middle">01</text>
+      <text class="step-title" x="130" y="852">CLAIM</text>
+      <text class="step-sub" x="130" y="871">mkdir + token · exactly one winner</text>
+    </g>
+    <path d="M384 853L392 858L384 863Z" fill="#334155"/>
+
+    <g>
+      <circle cx="420" cy="858" r="14" fill="#0b2030" stroke="#155e75"/>
+      <text class="mono" x="420" y="862" font-size="9.5" fill="#67e8f9" text-anchor="middle">02</text>
+      <text class="step-title" x="446" y="852">LAUNCH</text>
+      <text class="step-sub" x="446" y="871">wrapper pgid · durable start gate</text>
+    </g>
+    <path d="M700 853L708 858L700 863Z" fill="#334155"/>
+
+    <g>
+      <circle cx="736" cy="858" r="14" fill="#0b2030" stroke="#155e75"/>
+      <text class="mono" x="736" y="862" font-size="9.5" fill="#67e8f9" text-anchor="middle">03</text>
+      <text class="step-title" x="762" y="852">OBSERVE</text>
+      <text class="step-sub" x="762" y="871">stdout/stderr · agent.jsonl</text>
+    </g>
+    <path d="M1016 853L1024 858L1016 863Z" fill="#334155"/>
+
+    <g>
+      <circle cx="1052" cy="858" r="14" fill="#0b2030" stroke="#155e75"/>
+      <text class="mono" x="1052" y="862" font-size="9.5" fill="#67e8f9" text-anchor="middle">04</text>
+      <text class="step-title" x="1078" y="852">RECOVER</text>
+      <text class="step-sub" x="1078" y="871">fresh Attempt · logs preserved</text>
+    </g>
+  </g>
+
+  <!-- footer -->
+  <g class="sans">
+    <text class="foot" x="88" y="948">Agents never call the API. TUI and Web are optional readers of the same shared state.</text>
+    <text class="foot mono" x="1352" y="948" text-anchor="end" font-size="10">DistributedWorker · 0.1.0</text>
+  </g>
+</svg>
