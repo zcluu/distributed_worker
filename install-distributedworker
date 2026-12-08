@@ -1,0 +1,354 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+readonly PROJECT_ROOT="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)"
+readonly MINIMUM_PYTHON="3.12"
+
+die() {
+  printf 'install-distributedworker: %s\n' "$*" >&2
+  exit 1
+}
+
+usage() {
+  cat <<'EOF'
+Install DistributedWorker in an isolated user environment.
+
+Usage:
+  ./install-distributedworker [OPTIONS]
+
+Options:
+  -p, --python PATH       Python interpreter (requires Python >= 3.12)
+  -i, --install-dir DIR  Managed virtual environment directory
+  -b, --bin-dir DIR      Directory for command links
+  -e, --extras SET       Feature set: core, api, tui, or api,tui
+  -r, --root DIR         Initialized shared queue used by the post-install doctor
+      --editable         Install this checkout in editable mode
+  -f, --force            Back up incompatible targets and replace commands
+  -h, --help             Show this help and exit
+
+Environment equivalents:
+  DW_PYTHON, DW_INSTALL_DIR, DW_BIN_DIR, DW_EXTRAS, DW_ROOT,
+  DW_EDITABLE, and DW_FORCE.
+
+Defaults:
+  install directory  ${XDG_DATA_HOME:-$HOME/.local/share}/distributedworker/venv
+  command directory  ${XDG_BIN_HOME:-$HOME/.local/bin}
+  features           api,tui
+
+The installer does not require a GPU, CUDA, or a machine-learning framework.
+EOF
+}
+
+require_value() {
+  local option="$1"
+  local value="${2:-}"
+  [[ -n "$value" ]] || die "$option requires a value"
+}
+
+requested_python="${DW_PYTHON:-}"
+install_dir="${DW_INSTALL_DIR:-}"
+bin_dir="${DW_BIN_DIR:-}"
+extras="${DW_EXTRAS:-api,tui}"
+queue_root="${DW_ROOT:-}"
+editable="${DW_EDITABLE:-0}"
+force="${DW_FORCE:-0}"
+
+while (($#)); do
+  case "$1" in
+    -p|--python)
+      require_value "$1" "${2:-}"
+      requested_python="$2"
+      shift 2
+      ;;
+    -i|--install-dir)
+      require_value "$1" "${2:-}"
+      install_dir="$2"
+      shift 2
+      ;;
+    -b|--bin-dir)
+      require_value "$1" "${2:-}"
+      bin_dir="$2"
+      shift 2
+      ;;
+    -e|--extras)
+      require_value "$1" "${2:-}"
+      extras="$2"
+      shift 2
+      ;;
+    -r|--root)
+      require_value "$1" "${2:-}"
+      queue_root="$2"
+      shift 2
+      ;;
+    --editable)
+      editable=1
+      shift
+      ;;
+    -f|--force)
+      force=1
+      shift
+      ;;
+    -h|--help)
+      usage
+      exit 0
+      ;;
+    --)
+      shift
+      (($# == 0)) || die "unexpected positional arguments: $*"
+      ;;
+    -*|*)
+      die "unknown option: $1 (use --help for usage)"
+      ;;
+  esac
+done
+
+[[ "$editable" == "0" || "$editable" == "1" ]] || die "DW_EDITABLE must be 0 or 1"
+[[ "$force" == "0" || "$force" == "1" ]] || die "DW_FORCE must be 0 or 1"
+
+case "$extras" in
+  core)
+    extras="core"
+    extras_suffix=""
+    ;;
+  api|tui)
+    extras_suffix="[$extras]"
+    ;;
+  api,tui|tui,api)
+    extras="api,tui"
+    extras_suffix="[api,tui]"
+    ;;
+  *)
+    die "unsupported feature set '$extras'; expected core, api, tui, or api,tui"
+    ;;
+esac
+
+if [[ -z "$install_dir" || -z "$bin_dir" ]]; then
+  [[ -n "${HOME:-}" ]] || die "HOME is unavailable; set DW_INSTALL_DIR and DW_BIN_DIR"
+  data_home="${XDG_DATA_HOME:-${HOME}/.local/share}"
+  install_dir="${install_dir:-${data_home}/distributedworker/venv}"
+  bin_dir="${bin_dir:-${XDG_BIN_HOME:-${HOME}/.local/bin}}"
+fi
+
+install_dir="${install_dir%/}"
+bin_dir="${bin_dir%/}"
+[[ "$install_dir" == /* ]] || die "install directory must be absolute: $install_dir"
+[[ "$bin_dir" == /* ]] || die "command directory must be absolute: $bin_dir"
+[[ "$install_dir" != "/" ]] || die "refusing to use / as the install directory"
+[[ "$bin_dir" != "/" ]] || die "refusing to use / as the command directory"
+[[ "$install_dir" != "$PROJECT_ROOT" ]] || die "install directory cannot be the source checkout"
+
+resolve_executable() {
+  local candidate="$1"
+  if [[ "$candidate" == */* ]]; then
+    [[ -x "$candidate" ]] || return 1
+    printf '%s\n' "$candidate"
+    return 0
+  fi
+  command -v "$candidate" 2>/dev/null
+}
+
+is_compatible_python() {
+  local candidate="$1"
+  "$candidate" -c 'import sys; raise SystemExit(sys.version_info < (3, 12))' \
+    >/dev/null 2>&1
+}
+
+select_python() {
+  local resolved=""
+  local candidate=""
+  if [[ -n "$requested_python" ]]; then
+    resolved="$(resolve_executable "$requested_python" || true)"
+    [[ -n "$resolved" ]] || die "DW_PYTHON is not executable: $requested_python"
+    is_compatible_python "$resolved" \
+      || die "DW_PYTHON must provide Python >= $MINIMUM_PYTHON: $resolved"
+    printf '%s\n' "$resolved"
+    return 0
+  fi
+
+  for candidate in \
+    python3 \
+    "${VIRTUAL_ENV:-}/bin/python" \
+    "${CONDA_PREFIX:-}/bin/python" \
+    python \
+    python3.20 python3.19 python3.18 python3.17 python3.16 \
+    python3.15 python3.14 python3.13 python3.12
+  do
+    [[ "$candidate" != "/bin/python" ]] || continue
+    resolved="$(resolve_executable "$candidate" || true)"
+    [[ -n "$resolved" ]] || continue
+    if is_compatible_python "$resolved"; then
+      printf '%s\n' "$resolved"
+      return 0
+    fi
+  done
+  return 1
+}
+
+bootstrap_python="$(select_python || true)"
+[[ -n "$bootstrap_python" ]] || die \
+  "no compatible Python was found; install Python >= $MINIMUM_PYTHON or set DW_PYTHON"
+
+backup_path() {
+  local source="$1"
+  local destination="${source}.backup.$(date -u +%Y%m%dT%H%M%SZ).$$"
+  mv -- "$source" "$destination"
+  printf 'Backed up %s to %s\n' "$source" "$destination"
+}
+
+if [[ -e "$install_dir" && ! -d "$install_dir" ]]; then
+  if [[ "$force" == "1" ]]; then
+    backup_path "$install_dir"
+  else
+    die "install target exists and is not a directory: $install_dir (use --force to back it up)"
+  fi
+fi
+
+venv_python="$install_dir/bin/python"
+managed_marker="$install_dir/.distributedworker-managed"
+if [[ -d "$install_dir" && -x "$venv_python" && ! -f "$managed_marker" ]]; then
+  if [[ "$force" == "1" ]]; then
+    backup_path "$install_dir"
+  else
+    die "install target is not managed by this installer: $install_dir (use --force to back it up)"
+  fi
+elif [[ -d "$install_dir" && ! -x "$venv_python" ]]; then
+  if [[ "$force" == "1" ]]; then
+    backup_path "$install_dir"
+  else
+    die "install target is not a managed Python environment: $install_dir (use --force to back it up)"
+  fi
+elif [[ -x "$venv_python" ]] && ! is_compatible_python "$venv_python"; then
+  if [[ "$force" == "1" ]]; then
+    backup_path "$install_dir"
+  else
+    die "existing environment uses Python < $MINIMUM_PYTHON: $install_dir (use --force to back it up)"
+  fi
+fi
+
+if [[ ! -x "$venv_python" ]]; then
+  mkdir -p -- "$(dirname -- "$install_dir")"
+  printf 'Creating environment: %s\n' "$install_dir"
+  "$bootstrap_python" -m venv "$install_dir" \
+    || die "could not create the virtual environment; ensure the Python venv module is installed"
+  printf 'distributed-worker\n' > "$managed_marker"
+fi
+
+version="$($venv_python -c 'import sys; print(sys.version.split()[0])')"
+printf 'Installing DistributedWorker with Python %s\n' "$version"
+install_target="${PROJECT_ROOT}${extras_suffix}"
+if [[ "$editable" == "1" ]]; then
+  "$venv_python" -m pip install --upgrade --editable "$install_target"
+else
+  "$venv_python" -m pip install --upgrade "$install_target"
+fi
+
+required_commands=(dw dw-run distributedworker-run distributedworker-agent)
+optional_commands=()
+case ",$extras," in
+  *,api,*) optional_commands+=(distributedworker-api) ;;
+esac
+case ",$extras," in
+  *,tui,*) optional_commands+=(distributedworker-tui) ;;
+esac
+
+for command_name in "${required_commands[@]}" "${optional_commands[@]}"; do
+  [[ -x "$install_dir/bin/$command_name" ]] \
+    || die "installed package did not provide expected command: $command_name"
+  "$install_dir/bin/$command_name" --help >/dev/null \
+    || die "installed command failed its startup check: $command_name --help"
+done
+
+mkdir -p -- "$bin_dir"
+all_commands=("${required_commands[@]}" "${optional_commands[@]}")
+known_optional_commands=(distributedworker-api distributedworker-tui)
+
+for command_name in "${known_optional_commands[@]}"; do
+  command_link="$bin_dir/$command_name"
+  managed_target="$install_dir/bin/$command_name"
+  if [[ ! " ${optional_commands[*]} " =~ [[:space:]]${command_name}[[:space:]] ]] \
+    && [[ -L "$command_link" ]] \
+    && [[ "$(readlink -- "$command_link")" == "$managed_target" ]]
+  then
+    rm -- "$command_link"
+  fi
+done
+
+preflight_command() {
+  local command_name="$1"
+  local target="$install_dir/bin/$command_name"
+  local link="$bin_dir/$command_name"
+  if [[ -e "$link" || -L "$link" ]]; then
+    if [[ -L "$link" ]]; then
+      current_target="$(readlink -- "$link")"
+      if [[ "$current_target" != "$target" && "$force" != "1" ]]; then
+        die "command target already exists: $link (use --force to back it up)"
+      fi
+    elif [[ "$force" != "1" || -d "$link" ]]; then
+      die "command target already exists: $link (use --force to back it up)"
+    fi
+  fi
+}
+
+for command_name in "${all_commands[@]}"; do
+  preflight_command "$command_name"
+done
+
+link_command() {
+  local command_name="$1"
+  local target="$install_dir/bin/$command_name"
+  local link="$bin_dir/$command_name"
+  if [[ -e "$link" || -L "$link" ]]; then
+    if [[ -L "$link" && "$(readlink -- "$link")" == "$target" ]]; then
+      rm -- "$link"
+    else
+      backup_path "$link"
+    fi
+  fi
+  ln -s -- "$target" "$link"
+}
+
+for command_name in "${all_commands[@]}"; do
+  link_command "$command_name"
+done
+
+temporary_doctor_root=""
+cleanup() {
+  if [[ -n "$temporary_doctor_root" && -d "$temporary_doctor_root" ]]; then
+    rm -rf -- "$temporary_doctor_root"
+  fi
+}
+trap cleanup EXIT
+
+if [[ -n "$queue_root" ]]; then
+  doctor_root="$queue_root"
+else
+  temporary_doctor_root="$(mktemp -d "${TMPDIR:-/tmp}/distributedworker-install.XXXXXX")"
+  doctor_root="$temporary_doctor_root/queue"
+  printf 'Initializing temporary shared queue: %s\n' "$doctor_root"
+  "$install_dir/bin/dw" init \
+    --root "$doctor_root" \
+    --config "$temporary_doctor_root/config.toml" \
+    >/dev/null \
+    || die "could not initialize the temporary post-install queue"
+fi
+
+printf 'Checking shared-filesystem operations: %s\n' "$doctor_root"
+if ! doctor_output="$($install_dir/bin/dw --root "$doctor_root" queue doctor)"; then
+  die "post-install queue doctor failed"
+fi
+printf '%s\n' "$doctor_output"
+if ! printf '%s\n' "$doctor_output" | "$venv_python" -c \
+  'import json, sys; result = json.load(sys.stdin); raise SystemExit(result.get("ok") is not True)'
+then
+  die "post-install queue doctor reported a failed filesystem capability"
+fi
+
+printf '\nDistributedWorker installation complete.\n'
+printf 'Commands: %s\n' "${required_commands[*]} ${optional_commands[*]}"
+case ":${PATH}:" in
+  *":${bin_dir}:"*) ;;
+  *) printf 'Add %s to PATH before starting DistributedWorker.\n' "$bin_dir" ;;
+esac
+printf 'Initialize a shared queue with: dw init --root /path/to/shared/dw-root\n'
+printf 'Start a background Agent with: dw agent start --root /path/to/shared/dw-root\n'
+printf 'Submit a task with:            dw-run --root /path/to/shared/dw-root -- COMMAND [ARGS...]\n'

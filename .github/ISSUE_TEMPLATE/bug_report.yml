@@ -1,0 +1,42 @@
+name: Bug report
+description: Report reproducible DistributedWorker behavior
+title: "[Bug]: "
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: Before posting, redact hostnames, usernames, paths, PIDs, task arguments, environment values, GPU UUIDs, and credentials.
+  - type: textarea
+    id: behavior
+    attributes:
+      label: Observed behavior
+      description: Describe what happened and what you expected.
+    validations:
+      required: true
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: Minimal reproduction
+      description: Provide the smallest redacted sequence that reproduces the problem.
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: DistributedWorker version
+      placeholder: release or commit SHA
+    validations:
+      required: true
+  - type: dropdown
+    id: surface
+    attributes:
+      label: Interface
+      options: [agent, runner, dw, TUI, Web, API, installer, unknown]
+    validations:
+      required: true
+  - type: textarea
+    id: diagnostics
+    attributes:
+      label: Redacted diagnostics
+      description: Optional redacted doctor, status, event, or log output.
+

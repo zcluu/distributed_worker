@@ -1,0 +1,59 @@
+from __future__ import annotations
+
+from typing import cast
+
+from distributed_worker.agent.inventory import HostInventory, ResourcePool
+from distributed_worker.domain.resources import (
+    GPUDevice,
+    GPUStatus,
+    ResourceCapacity,
+    ResourceSnapshot,
+)
+from distributed_worker.domain.task_spec import ExecutionSpec, ResourceSpec, TaskSpec
+
+
+class _FixedInventory:
+    def __init__(self) -> None:
+        self.capacity = ResourceCapacity(
+            cpu_cores=8,
+            ram_mib=16_384,
+            gpus=[
+                GPUDevice(
+                    index=0,
+                    uuid="GPU-test",
+                    model="Test GPU",
+                    total_memory_mib=24_576,
+                )
+            ],
+        )
+
+    def snapshot(self) -> ResourceSnapshot:
+        return ResourceSnapshot(
+            cpu_available=8,
+            ram_available_mib=16_384,
+            gpus=[
+                GPUStatus(
+                    index=0,
+                    uuid="GPU-test",
+                    free_memory_mib=24_000,
+                    utilization_percent=0,
+                    compute_processes=0,
+                )
+            ],
+        )
+
+
+def test_worker_snapshot_marks_reserved_gpu_unavailable(tmp_path) -> None:
+    inventory = cast(HostInventory, _FixedInventory())
+    pool = ResourcePool(inventory, labels={})
+    task = TaskSpec(
+        name="gpu-task",
+        execution=ExecutionSpec(argv=["/bin/true"], cwd=str(tmp_path)),
+        resources=ResourceSpec(gpu_count=1),
+    )
+
+    assigned = pool.reserve("task-1", task, worker_id="worker-1")
+
+    assert assigned is not None
+    assert assigned.gpu_uuids == ["GPU-test"]
+    assert pool.snapshot().gpus[0].available is False

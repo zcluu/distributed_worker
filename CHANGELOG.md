@@ -1,0 +1,29 @@
+# Changelog
+
+All notable changes to DistributedWorker are documented in this file.
+
+The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
+Releases follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+## [Unreleased]
+
+### Added
+
+- Shared-filesystem task publication, worker registration, claiming, heartbeats, and recovery.
+- Terminal task submission, inspection, cancellation, retry, and log streaming.
+- Optional API, Web, and TUI operator interfaces.
+- Isolated one-command installation with a post-install filesystem capability check.
+- Parameterized `dw-run` launcher with an explicit argv boundary and single-GPU admission options.
+- Background Agent lifecycle commands and compact shared-queue summary.
+
+### Fixed
+
+- Worker heartbeats now exclude externally busy and locally reserved GPUs from available capacity.
+- `dw agent stop` waits for confirmed Agent exit by default while retaining an explicit timeout option.
+- The development dependency set now installs everything required by the complete default test suite.
+
+## [0.1.0] - 2026-08-12
+
+### Added
+
+- Initial public alpha release.

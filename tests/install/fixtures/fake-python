@@ -1,0 +1,78 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+printf '%s\t%s\n' "$(basename -- "$0")" "$*" >> "${FAKE_PYTHON_LOG:?}"
+
+invocation="$(basename -- "$0")"
+if [[ "$invocation" != "fake-python" && "${1:-}" == "--help" ]]; then
+  printf 'usage: %s\n' "$invocation"
+  exit 0
+fi
+
+if [[ "$invocation" == "dw" ]]; then
+  root=""
+  arguments=("$@")
+  for ((index = 0; index < ${#arguments[@]}; index++)); do
+    case "${arguments[$index]}" in
+      -r|--root)
+        ((index + 1 < ${#arguments[@]})) || exit 64
+        root="${arguments[$((index + 1))]}"
+        ;;
+      --root=*) root="${arguments[$index]#--root=}" ;;
+    esac
+  done
+  [[ -n "$root" ]] || exit 64
+
+  if [[ " $* " == *" init "* ]]; then
+    mkdir -p -- "$root"
+    printf 'distributedworker.queue/v1\n' > "$root/VERSION"
+    printf 'Shared queue: %s\nFilesystem checks: passed\n' "$root"
+    exit 0
+  fi
+  if [[ " $* " == *" queue doctor "* ]]; then
+    [[ -f "$root/VERSION" ]] || {
+      printf "dw: shared queue is not initialized at %s; run 'dw init --root %s'\n" \
+        "$root" "$root" >&2
+      exit 2
+    }
+    printf '{"root":"test","schema":"distributedworker.queue/v1","checks":{"atomic_json":true,"directory_rename":true,"exclusive_mkdir":true},"ok":true}\n'
+    exit 0
+  fi
+  exit 64
+fi
+
+if [[ "${1:-}" == "-c" ]]; then
+  [[ "${FAKE_PYTHON_COMPATIBLE:-1}" == "1" ]] || exit 1
+  if [[ "${2:-}" == *"version.split"* ]]; then
+    printf '3.12.99\n'
+  else
+    while IFS= read -r _line; do :; done
+    [[ "${FAKE_DOCTOR_OK:-1}" == "1" ]] || exit 1
+  fi
+  exit 0
+fi
+
+if [[ "${1:-}" == "-m" && "${2:-}" == "venv" ]]; then
+  target="${3:?missing virtual environment target}"
+  mkdir -p -- "$target/bin"
+  cp -- "$0" "$target/bin/python"
+  chmod +x "$target/bin/python"
+  exit 0
+fi
+
+if [[ "${1:-}" == "-m" && "${2:-}" == "pip" ]]; then
+  environment_bin="$(dirname -- "$0")"
+  for command_name in dw dw-run distributedworker-run distributedworker-agent; do
+    ln -sfn -- python "$environment_bin/$command_name"
+  done
+  case "$*" in
+    *api*) ln -sfn -- python "$environment_bin/distributedworker-api" ;;
+  esac
+  case "$*" in
+    *tui*) ln -sfn -- python "$environment_bin/distributedworker-tui" ;;
+  esac
+  exit 0
+fi
+
+printf 'unexpected fake Python invocation: %s\n' "$*" >&2
+exit 64

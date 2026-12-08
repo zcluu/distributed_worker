@@ -1,0 +1,80 @@
+site_name: DistributedWorker
+site_description: Shared-filesystem distributed experiment runner
+site_author: DistributedWorker contributors
+
+theme:
+  name: material
+  language: zh
+  features:
+    - navigation.instant
+    - navigation.instant.progress
+    - navigation.sections
+    - navigation.top
+    - navigation.footer
+    - content.code.copy
+    - content.code.annotate
+    - content.tabs.link
+    - search.highlight
+    - search.suggest
+  palette:
+    - media: "(prefers-color-scheme: light)"
+      scheme: default
+      primary: teal
+      accent: deep orange
+      toggle:
+        icon: material/brightness-7
+        name: 切换到深色模式
+    - media: "(prefers-color-scheme: dark)"
+      scheme: slate
+      primary: teal
+      accent: amber
+      toggle:
+        icon: material/brightness-4
+        name: 切换到浅色模式
+
+plugins:
+  - search:
+      lang:
+        - zh
+        - en
+
+markdown_extensions:
+  - admonition
+  - attr_list
+  - md_in_html
+  - pymdownx.details
+  - pymdownx.highlight:
+      anchor_linenums: true
+  - pymdownx.inlinehilite
+  - pymdownx.superfences
+  - pymdownx.tabbed:
+      alternate_style: true
+  - pymdownx.tasklist:
+      custom_checkbox: true
+  - toc:
+      permalink: true
+
+nav:
+  - 概览: index.md
+  - 入门:
+      - 安装: getting-started/installation.md
+      - 快速开始: getting-started/quickstart.md
+      - 初始化与配置: getting-started/initialization.md
+  - 终端使用:
+      - 命令总表: user-guide/commands.md
+      - 命令行参考: user-guide/cli.md
+      - 工作目录、日志与输出: user-guide/paths-and-output.md
+      - TUI: user-guide/tui.md
+      - Web 与 API: user-guide/web-api.md
+  - 系统设计:
+      - 共享文件系统架构: architecture/shared-filesystem.md
+      - 故障与恢复: architecture/failure-recovery.md
+  - 运维:
+      - 运行与维护: operations/operations.md
+      - 安全: operations/security.md
+      - 测试: development/testing.md
+  - 参与开发: development/contributing.md
+
+copyright: Copyright &copy; DistributedWorker contributors
+
+strict: true

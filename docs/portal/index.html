@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="description" content="PY00 开源项目文档索引">
+    <meta name="theme-color" content="#f5f5f7" media="(prefers-color-scheme: light)">
+    <meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
+    <title>开源项目文档</title>
+    <link rel="stylesheet" href="docs-index.css?v=e9f95e8807d4">
+    <script src="docs-index.js?v=25589506abb2" defer></script>
+  </head>
+  <body>
+    <a class="skip-link" href="#main-content">跳到主要内容</a>
+
+    <header class="site-header">
+      <div class="header-inner">
+        <a class="brand" href="./" aria-label="开源项目文档首页">
+          <span class="brand-mark" aria-hidden="true">D</span>
+          <span>Developer Docs</span>
+        </a>
+        <nav class="site-nav" aria-label="主要导航">
+          <a href="#projects">项目</a>
+        </nav>
+      </div>
+    </header>
+
+    <main id="main-content">
+      <section class="hero" aria-labelledby="page-title">
+        <div class="content-width">
+          <p class="eyebrow">PY00 Open Source</p>
+          <h1 id="page-title">开源项目文档</h1>
+          <p class="hero-summary">
+            项目的安装、使用、系统设计与运维资料，集中在一个入口。
+          </p>
+          <a class="hero-link" href="#projects">
+            浏览项目
+            <span aria-hidden="true">↓</span>
+          </a>
+        </div>
+      </section>
+
+      <section class="projects" id="projects" aria-labelledby="projects-title">
+        <div class="content-width">
+          <div class="section-heading">
+            <div>
+              <p class="section-label">Projects</p>
+              <h2 id="projects-title">当前项目</h2>
+            </div>
+            <span class="project-count" id="project-count" role="status" aria-atomic="true">
+              共 1 个项目
+            </span>
+          </div>
+
+          <div class="project-list" id="project-list">
+            <a
+              class="project-card"
+              href="distributed-worker/"
+              aria-describedby="distributed-worker-summary"
+            >
+              <div class="project-copy">
+                <p class="project-status">
+                  <span class="status-mark" aria-hidden="true"></span>
+                  文档已发布
+                </p>
+                <h3>DistributedWorker</h3>
+                <p id="distributed-worker-summary" class="project-summary">
+                  基于共享文件系统的终端优先实验任务运行器，面向多服务器、单 GPU 的可靠任务调度。
+                </p>
+                <p class="project-meta">Terminal · TUI · Web/API</p>
+                <span class="project-link">
+                  查看文档
+                  <span aria-hidden="true">↗</span>
+                </span>
+              </div>
+
+              <div class="project-visual" aria-hidden="true">
+                <div class="worker-map">
+                  <span class="worker-node node-one">W1</span>
+                  <span class="worker-node node-two">W2</span>
+                  <span class="worker-node node-three">W3</span>
+                  <span class="connector connector-one"></span>
+                  <span class="connector connector-two"></span>
+                  <span class="connector connector-three"></span>
+                  <span class="worker-hub">DW</span>
+                </div>
+              </div>
+            </a>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer class="site-footer">
+      <div class="footer-inner">
+        <span>PY00 Open Source</span>
+        <span>Documentation</span>
+      </div>
+    </footer>
+  </body>
+</html>

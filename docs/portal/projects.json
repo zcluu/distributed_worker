@@ -1,0 +1,24 @@
+{
+  "version": 1,
+  "projects": [
+    {
+      "name": "DistributedWorker",
+      "href": "distributed-worker/",
+      "summary": "基于共享文件系统的终端优先实验任务运行器，面向多服务器、单 GPU 的可靠任务调度。",
+      "status": "文档已发布",
+      "meta": [
+        "Terminal",
+        "TUI",
+        "Web/API"
+      ],
+      "visual": {
+        "mark": "DW",
+        "nodes": [
+          "W1",
+          "W2",
+          "W3"
+        ]
+      }
+    }
+  ]
+}

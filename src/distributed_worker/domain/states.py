@@ -1,0 +1,57 @@
+from __future__ import annotations
+
+from enum import StrEnum
+
+
+class TaskState(StrEnum):
+    QUEUED = "QUEUED"
+    RUNNING = "RUNNING"
+    RETRY_WAIT = "RETRY_WAIT"
+    CANCELLING = "CANCELLING"
+    SUCCEEDED = "SUCCEEDED"
+    FAILED = "FAILED"
+    CANCELLED = "CANCELLED"
+
+
+class AttemptState(StrEnum):
+    CLAIMED = "CLAIMED"
+    RUNNING = "RUNNING"
+    SUCCEEDED = "SUCCEEDED"
+    FAILED = "FAILED"
+    LOST = "LOST"
+    CANCELLED = "CANCELLED"
+    REJECTED = "REJECTED"
+
+
+class WorkerState(StrEnum):
+    ONLINE = "ONLINE"
+    DRAINING = "DRAINING"
+    OFFLINE = "OFFLINE"
+    DISABLED = "DISABLED"
+
+
+class FailureReason(StrEnum):
+    NONZERO_EXIT = "NONZERO_EXIT"
+    OOM = "OOM"
+    TIMEOUT = "TIMEOUT"
+    RESULT_INVALID = "RESULT_INVALID"
+    WORKER_LOST = "WORKER_LOST"
+    LAUNCH_ERROR = "LAUNCH_ERROR"
+    LOCAL_ADMISSION_FAILED = "LOCAL_ADMISSION_FAILED"
+    CWD_UNAVAILABLE = "CWD_UNAVAILABLE"
+    PROCESS_LOST = "PROCESS_LOST"
+    CANCELLED_BY_USER = "CANCELLED_BY_USER"
+    AGENT_SHUTDOWN = "AGENT_SHUTDOWN"
+    UNKNOWN = "UNKNOWN"
+
+
+TERMINAL_TASK_STATES = frozenset({TaskState.SUCCEEDED, TaskState.FAILED, TaskState.CANCELLED})
+TERMINAL_ATTEMPT_STATES = frozenset(
+    {
+        AttemptState.SUCCEEDED,
+        AttemptState.FAILED,
+        AttemptState.LOST,
+        AttemptState.CANCELLED,
+        AttemptState.REJECTED,
+    }
+)
