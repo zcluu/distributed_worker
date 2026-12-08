@@ -167,7 +167,6 @@ def _write_status(
 
 def _wait_for_launch_authorization(args: argparse.Namespace) -> bool:
     os.set_blocking(args.launch_fd, False)
-    last_watchdog_pulse = time.monotonic()
     parent_missing_since: float | None = None
     while True:
         try:
@@ -182,25 +181,23 @@ def _wait_for_launch_authorization(args: argparse.Namespace) -> bool:
             return False
 
         now = time.monotonic()
-        watchdog_eof = False
         if args.watchdog_fd is not None:
-            received_pulse, watchdog_eof = _drain_watchdog(args.watchdog_fd)
-            if received_pulse:
-                last_watchdog_pulse = now
+            _received_pulse, watchdog_eof = _drain_watchdog(args.watchdog_fd)
+            if watchdog_eof:
+                return False
         if _process_matches(args.parent_pid, args.parent_create_time):
             parent_missing_since = None
         else:
             parent_missing_since = parent_missing_since or now
+        # The launch handshake may legitimately outlast the watchdog interval:
+        # the Agent commits durable claim and start state before authorizing the
+        # child, and that write can block on a shared filesystem. A missing
+        # pulse is not supervision loss while the parent is alive; only a closed
+        # pipe or a vanished parent aborts the handshake here. Heartbeat misses
+        # are still enforced once the child is running.
         if (
-            watchdog_eof
-            or (
-                args.watchdog_fd is not None
-                and now - last_watchdog_pulse >= args.watchdog_seconds
-            )
-            or (
-                parent_missing_since is not None
-                and now - parent_missing_since >= args.watchdog_seconds
-            )
+            parent_missing_since is not None
+            and now - parent_missing_since >= args.watchdog_seconds
         ):
             return False
         time.sleep(min(0.05, max(0.01, args.watchdog_seconds / 4)))

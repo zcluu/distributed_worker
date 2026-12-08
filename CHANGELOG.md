@@ -18,6 +18,8 @@ Releases follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- Slow launch authorization no longer trips the wrapper watchdog and misclassifies tasks as `LAUNCH_ERROR`.
+- A workload terminated after the Agent stops supervising it is reported as `WORKER_LOST` instead of `NONZERO_EXIT`.
 - Worker heartbeats now exclude externally busy and locally reserved GPUs from available capacity.
 - `dw agent stop` waits for confirmed Agent exit by default while retaining an explicit timeout option.
 - The development dependency set now installs everything required by the complete default test suite.

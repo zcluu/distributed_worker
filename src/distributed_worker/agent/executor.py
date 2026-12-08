@@ -263,11 +263,13 @@ class AttemptExecutor:
         exit_code_value = status.get("exit_code", process.returncode)
         exit_code = int(exit_code_value) if exit_code_value is not None else None
         launch_error = str(status.get("launch_error", ""))
+        supervision_lost = bool(status.get("supervision_lost", False))
         self._event(
             agent_log,
             "process_finished",
             exit_code=exit_code,
             launch_error=launch_error,
+            supervision_lost=supervision_lost,
         )
         if launch_error:
             self._report_failure(
@@ -281,6 +283,13 @@ class AttemptExecutor:
                 self.grant,
                 exit_code=0,
                 actor=self.worker_id,
+            )
+        elif supervision_lost:
+            self._report_failure(
+                FailureReason.WORKER_LOST,
+                exit_code,
+                "workload was terminated after the Agent stopped supervising it",
+                agent_log=agent_log,
             )
         else:
             reason = (
