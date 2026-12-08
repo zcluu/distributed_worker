@@ -1,0 +1,162 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="1400" height="820" viewBox="0 0 1400 820"
+     role="img" aria-labelledby="fig4-title fig4-desc">
+  <title id="fig4-title">任务与 Attempt 状态机</title>
+  <desc id="fig4-desc">展示逻辑任务的 QUEUED、RUNNING、RETRY_WAIT、SUCCEEDED、FAILED、CANCELLING、CANCELLED 状态迁移，以及每次具体执行的 Attempt 状态，说明自动重试与人工重试的边界。</desc>
+
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#f8fafc"/><stop offset="1" stop-color="#eef3f9"/>
+    </linearGradient>
+    <filter id="shadow" x="-20%" y="-20%" width="140%" height="150%">
+      <feDropShadow dx="0" dy="7" stdDeviation="9" flood-color="#0f172a" flood-opacity="0.07"/>
+    </filter>
+    <marker id="arrow" markerWidth="9" markerHeight="9" refX="7.5" refY="3" orient="auto">
+      <path d="M0 0L7.5 3L0 6Z" fill="#64748b"/>
+    </marker>
+    <marker id="arrow-red" markerWidth="9" markerHeight="9" refX="7.5" refY="3" orient="auto">
+      <path d="M0 0L7.5 3L0 6Z" fill="#be123c"/>
+    </marker>
+    <marker id="arrow-amber" markerWidth="9" markerHeight="9" refX="7.5" refY="3" orient="auto">
+      <path d="M0 0L7.5 3L0 6Z" fill="#b45309"/>
+    </marker>
+    <style>
+      .sans { font-family: Inter, "Noto Sans SC", "PingFang SC", "Microsoft YaHei", "WenQuanYi Zen Hei", sans-serif; }
+      .mono { font-family: "JetBrains Mono", "SFMono-Regular", Consolas, "Liberation Mono", "WenQuanYi Zen Hei Mono", monospace; }
+      .h1 { font-size: 26px; font-weight: 700; fill: #0f172a; }
+      .sub { font-size: 13px; fill: #64748b; }
+      .panel-title { font-size: 12px; font-weight: 700; fill: #334155; letter-spacing: 0.6px; }
+      .state { font-size: 13px; font-weight: 700; }
+      .state-sub { font-size: 9.3px; fill: #64748b; }
+      .edge { font-size: 9.6px; fill: #64748b; }
+      .note { font-size: 10.4px; fill: #64748b; }
+      .attempt { font-size: 10px; font-weight: 700; }
+      .foot { font-size: 11px; fill: #475569; }
+    </style>
+  </defs>
+
+  <rect width="1400" height="820" fill="url(#bg)"/>
+
+  <g class="sans">
+    <text class="h1" x="40" y="48">任务状态 vs Attempt 状态：什么时候会再跑一次</text>
+    <text class="sub" x="40" y="74">Task 是用户提交的逻辑工作；Attempt 是某一次具体执行。重试只增加 Attempt，不覆盖旧的。</text>
+
+    <!-- Task panel -->
+    <g filter="url(#shadow)"><rect x="40" y="100" width="1320" height="456" rx="16" fill="#ffffff" stroke="#e2e8f0"/></g>
+    <text class="panel-title" x="64" y="128">TASK 状态迁移</text>
+
+    <!-- edges -->
+    <g fill="none" stroke="#94a3b8" stroke-width="1.6">
+      <path d="M240 197H330" marker-end="url(#arrow)"/>
+      <path d="M480 197H580" marker-end="url(#arrow)"/>
+      <path d="M405 224V310" marker-end="url(#arrow)"/>
+      <path d="M445 310V224" marker-end="url(#arrow)"/>
+      <path d="M450 224V268H655V310" marker-end="url(#arrow)"/>
+      <path d="M730 337H830" marker-end="url(#arrow)"/>
+      <path d="M405 364V440" stroke="#b45309" marker-end="url(#arrow-amber)"/>
+      <path d="M480 214H540V467H480" stroke="#be123c" stroke-dasharray="6 5" marker-end="url(#arrow-red)"/>
+      <path d="M330 467H280V510H165V224" stroke="#be123c" stroke-dasharray="6 5" marker-end="url(#arrow-red)"/>
+    </g>
+    <g class="edge">
+      <text x="258" y="187">认领</text>
+      <text x="500" y="187">成功</text>
+      <text x="300" y="270">可重试失败</text>
+      <text x="452" y="300">退避结束</text>
+      <text x="505" y="262">取消</text>
+      <text x="752" y="327">完成清理</text>
+      <text x="416" y="402" fill="#b45309">次数耗尽</text>
+      <text x="548" y="390" fill="#be123c">不可重试</text>
+      <text x="208" y="530" fill="#be123c">人工 retry</text>
+    </g>
+
+    <!-- QUEUED -->
+    <rect x="90" y="170" width="150" height="54" rx="12" fill="#f1f5f9" stroke="#64748b"/>
+    <circle cx="108" cy="197" r="4" fill="#64748b"/>
+    <text class="mono state" x="122" y="193" fill="#334155">QUEUED</text>
+    <text class="state-sub" x="122" y="211">已发布，等待认领</text>
+
+    <!-- RUNNING -->
+    <rect x="330" y="170" width="150" height="54" rx="12" fill="#eff6ff" stroke="#1d4ed8"/>
+    <circle cx="348" cy="197" r="4" fill="#1d4ed8"/>
+    <text class="mono state" x="362" y="193" fill="#1e40af">RUNNING</text>
+    <text class="state-sub" x="362" y="211">有活跃 Attempt</text>
+
+    <!-- SUCCEEDED -->
+    <rect x="580" y="170" width="150" height="54" rx="12" fill="#ecfdf5" stroke="#0f766e"/>
+    <circle cx="598" cy="197" r="4" fill="#0f766e"/>
+    <text class="mono state" x="612" y="193" fill="#0f766e">SUCCEEDED</text>
+    <text class="state-sub" x="612" y="211">退出 0 且结果通过</text>
+
+    <!-- RETRY_WAIT -->
+    <rect x="330" y="310" width="150" height="54" rx="12" fill="#fffbeb" stroke="#b45309"/>
+    <circle cx="348" cy="337" r="4" fill="#b45309"/>
+    <text class="mono state" x="362" y="333" fill="#92400e">RETRY_WAIT</text>
+    <text class="state-sub" x="362" y="351">指数退避，等待重试</text>
+
+    <!-- CANCELLING -->
+    <rect x="580" y="310" width="150" height="54" rx="12" fill="#fff7ed" stroke="#c2410c"/>
+    <circle cx="598" cy="337" r="4" fill="#c2410c"/>
+    <text class="mono state" x="612" y="333" fill="#9a3412">CANCELLING</text>
+    <text class="state-sub" x="612" y="351">正在终止进程组</text>
+
+    <!-- CANCELLED -->
+    <rect x="830" y="310" width="150" height="54" rx="12" fill="#fff1f2" stroke="#be123c"/>
+    <circle cx="848" cy="337" r="4" fill="#be123c"/>
+    <text class="mono state" x="862" y="333" fill="#9f1239">CANCELLED</text>
+    <text class="state-sub" x="862" y="351">用户取消，不自动重试</text>
+
+    <!-- FAILED -->
+    <rect x="330" y="440" width="150" height="54" rx="12" fill="#fff1f2" stroke="#be123c"/>
+    <circle cx="348" cy="467" r="4" fill="#be123c"/>
+    <text class="mono state" x="362" y="463" fill="#9f1239">FAILED</text>
+    <text class="state-sub" x="362" y="481">不可重试或次数耗尽</text>
+
+    <text class="note" x="1020" y="170">· 自动重试由 TaskSpec.retry.retry_on 决定</text>
+    <text class="note" x="1020" y="190">· 默认重试 NONZERO_EXIT / OOM / TIMEOUT /</text>
+    <text class="note" x="1020" y="207">  WORKER_LOST / AGENT_SHUTDOWN</text>
+    <text class="note" x="1020" y="227" fill="#b45309">· RESULT_INVALID / LAUNCH_ERROR 等默认人工处理</text>
+    <text class="note" x="1020" y="247">· 人工 retry 只对终态任务生效</text>
+
+    <!-- Attempt panel -->
+    <g filter="url(#shadow)"><rect x="40" y="580" width="1320" height="172" rx="16" fill="#ffffff" stroke="#e2e8f0"/></g>
+    <text class="panel-title" x="64" y="608">ATTEMPT 状态：每次认领新建一个</text>
+
+    <g fill="none" stroke="#94a3b8" stroke-width="1.5">
+      <path d="M220 659H300" marker-end="url(#arrow)"/>
+      <path d="M430 659H500" marker-end="url(#arrow)"/>
+    </g>
+    <text class="edge" x="447" y="650">结束</text>
+
+    <rect x="90" y="636" width="130" height="46" rx="10" fill="#f1f5f9" stroke="#64748b"/>
+    <text class="mono attempt" x="106" y="664" fill="#334155">CLAIMED</text>
+
+    <rect x="300" y="636" width="130" height="46" rx="10" fill="#eff6ff" stroke="#1d4ed8"/>
+    <text class="mono attempt" x="316" y="664" fill="#1e40af">RUNNING</text>
+
+    <rect x="500" y="600" width="520" height="136" rx="14" fill="#f8fafc" stroke="#cbd5e1" stroke-dasharray="6 5"/>
+    <text class="note" x="516" y="620" fill="#475569" font-weight="700">本次 Attempt 的终态（五选一）</text>
+
+    <rect x="516" y="632" width="124" height="32" rx="8" fill="#ecfdf5" stroke="#0f766e"/>
+    <text class="mono attempt" x="532" y="653" fill="#0f766e">SUCCEEDED</text>
+
+    <rect x="650" y="632" width="124" height="32" rx="8" fill="#fff1f2" stroke="#be123c"/>
+    <text class="mono attempt" x="666" y="653" fill="#9f1239">FAILED</text>
+
+    <rect x="784" y="632" width="124" height="32" rx="8" fill="#fff7ed" stroke="#c2410c"/>
+    <text class="mono attempt" x="800" y="653" fill="#9a3412">CANCELLED</text>
+
+    <rect x="516" y="678" width="124" height="32" rx="8" fill="#fff1f2" stroke="#be123c"/>
+    <text class="mono attempt" x="532" y="699" fill="#9f1239">LOST</text>
+
+    <rect x="650" y="678" width="124" height="32" rx="8" fill="#f1f5f9" stroke="#94a3b8" stroke-dasharray="5 4"/>
+    <text class="mono attempt" x="666" y="699" fill="#475569">REJECTED</text>
+
+    <text class="note" x="1060" y="632">· LOST：claim 过期回收产生</text>
+    <text class="note" x="1060" y="652">· REJECTED：cwd / 资源准入失败</text>
+    <text class="note" x="1060" y="672">· 失败 Attempt 永久保留</text>
+    <text class="note" x="1060" y="692">· 成功时最多只有一个获胜 Attempt</text>
+    <text class="note" x="1060" y="712">· 新 Attempt = 新目录、新日志、新 token</text>
+
+    <text class="foot" x="64" y="792">一句话：Task 决定“还要不要再跑”；Attempt 记录“这一跑发生了什么”。最多只有一个获胜 Attempt。</text>
+  </g>
+</svg>

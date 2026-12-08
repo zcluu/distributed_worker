@@ -1,0 +1,249 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="1400" height="900" viewBox="0 0 1400 900"
+     role="img" aria-labelledby="fig5-title fig5-desc">
+  <title id="fig5-title">Agent 崩溃、任务失败、取消与关停的恢复路径</title>
+  <desc id="fig5-desc">用三条纵向流程分别说明 Agent 失联后的孤儿清理与 claim 回收、任务失败或超时后的自动重试、以及用户取消或 Agent 正常关停时的进程组终止与状态写回。</desc>
+
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#f8fafc"/><stop offset="1" stop-color="#eef3f9"/>
+    </linearGradient>
+    <filter id="shadow" x="-15%" y="-10%" width="130%" height="120%">
+      <feDropShadow dx="0" dy="7" stdDeviation="9" flood-color="#0f172a" flood-opacity="0.07"/>
+    </filter>
+    <marker id="arrow" markerWidth="8" markerHeight="8" refX="6.5" refY="2.6" orient="auto">
+      <path d="M0 0L6.5 2.6L0 5.2Z" fill="#94a3b8"/>
+    </marker>
+    <marker id="arrow-blue" markerWidth="8" markerHeight="8" refX="6.5" refY="2.6" orient="auto">
+      <path d="M0 0L6.5 2.6L0 5.2Z" fill="#1d4ed8"/>
+    </marker>
+    <marker id="arrow-amber" markerWidth="8" markerHeight="8" refX="6.5" refY="2.6" orient="auto">
+      <path d="M0 0L6.5 2.6L0 5.2Z" fill="#b45309"/>
+    </marker>
+    <marker id="arrow-rose" markerWidth="8" markerHeight="8" refX="6.5" refY="2.6" orient="auto">
+      <path d="M0 0L6.5 2.6L0 5.2Z" fill="#be123c"/>
+    </marker>
+    <style>
+      .sans { font-family: Inter, "Noto Sans SC", "PingFang SC", "Microsoft YaHei", "WenQuanYi Zen Hei", sans-serif; }
+      .mono { font-family: "JetBrains Mono", "SFMono-Regular", Consolas, "Liberation Mono", "WenQuanYi Zen Hei Mono", monospace; }
+      .h1 { font-size: 26px; font-weight: 700; fill: #0f172a; }
+      .sub { font-size: 13px; fill: #64748b; }
+      .panel-title { font-size: 13.5px; font-weight: 700; fill: #ffffff; }
+      .panel-sub { font-size: 9.5px; fill: #e2e8f0; }
+      .step-title { font-size: 11.8px; font-weight: 700; fill: #0f172a; }
+      .step-desc { font-size: 10.2px; fill: #64748b; }
+      .step-no { font-size: 10px; font-weight: 700; fill: #ffffff; }
+      .result { font-size: 10.2px; fill: #334155; }
+      .foot { font-size: 11px; fill: #475569; }
+    </style>
+  </defs>
+
+  <rect width="1400" height="900" fill="url(#bg)"/>
+
+  <g class="sans">
+    <text class="h1" x="40" y="48">故障与恢复：三条路，分别谁来收尾</text>
+    <text class="sub" x="40" y="74">关键不是“重启一下”，而是确认旧进程被清理、旧执行不能写回、重试使用新的 Attempt。</text>
+
+    <!-- ================= Panel A ================= -->
+    <g filter="url(#shadow)"><rect x="40" y="100" width="420" height="720" rx="16" fill="#ffffff" stroke="#e2e8f0"/></g>
+    <rect x="40" y="100" width="420" height="52" rx="16" fill="#1d4ed8"/>
+    <rect x="40" y="132" width="420" height="20" fill="#1d4ed8"/>
+    <text class="panel-title" x="64" y="124">A · Agent 崩溃 / 失联</text>
+    <text class="panel-sub" x="64" y="141">进程消失、主机掉线或共享存储中断</text>
+
+    <!-- boxes -->
+    <g>
+      <rect x="70" y="176" width="360" height="66" rx="10" fill="#ffffff" stroke="#dbe3ef"/>
+      <circle cx="92" cy="198" r="10" fill="#1d4ed8"/><text class="step-no" x="92" y="202" text-anchor="middle">1</text>
+      <text class="step-title" x="112" y="202">Agent 进程消失</text>
+      <text class="step-desc" x="112" y="221">SIGKILL、崩溃、主机故障</text>
+      <text class="step-desc" x="112" y="236" fill="#94a3b8">Worker 心跳随之停止</text>
+    </g>
+    <path d="M250 242V256" stroke="#1d4ed8" stroke-width="1.5" stroke-dasharray="5 4" marker-end="url(#arrow-blue)"/>
+
+    <g>
+      <rect x="70" y="258" width="360" height="66" rx="10" fill="#ffffff" stroke="#dbe3ef"/>
+      <circle cx="92" cy="280" r="10" fill="#1d4ed8"/><text class="step-no" x="92" y="284" text-anchor="middle">2</text>
+      <text class="step-title" x="112" y="284">wrapper 检测失联</text>
+      <text class="step-desc" x="112" y="303">watchdog 管道 EOF，或脉冲超时</text>
+      <text class="step-desc" x="112" y="318" fill="#94a3b8">父 PID + 创建时间只作辅助校验</text>
+    </g>
+    <path d="M250 324V338" stroke="#1d4ed8" stroke-width="1.5" stroke-dasharray="5 4" marker-end="url(#arrow-blue)"/>
+
+    <g>
+      <rect x="70" y="340" width="360" height="66" rx="10" fill="#ffffff" stroke="#dbe3ef"/>
+      <circle cx="92" cy="362" r="10" fill="#1d4ed8"/><text class="step-no" x="92" y="366" text-anchor="middle">3</text>
+      <text class="step-title" x="112" y="366">清理任务进程组</text>
+      <text class="step-desc" x="112" y="385">SIGTERM → terminate-grace → SIGKILL</text>
+      <text class="step-desc" x="112" y="400" fill="#94a3b8">避免遗留训练进程继续占 GPU</text>
+    </g>
+    <path d="M250 406V420" stroke="#1d4ed8" stroke-width="1.5" stroke-dasharray="5 4" marker-end="url(#arrow-blue)"/>
+
+    <g>
+      <rect x="70" y="422" width="360" height="66" rx="10" fill="#ffffff" stroke="#dbe3ef"/>
+      <circle cx="92" cy="444" r="10" fill="#1d4ed8"/><text class="step-no" x="92" y="448" text-anchor="middle">4</text>
+      <text class="step-title" x="112" y="448">写 process-status.json</text>
+      <text class="step-desc" x="112" y="467">绑定 task / attempt / token hash</text>
+      <text class="step-desc" x="112" y="482" fill="#94a3b8">给恢复器留下可验证的结果证据</text>
+    </g>
+    <path d="M250 488V502" stroke="#1d4ed8" stroke-width="1.5" stroke-dasharray="5 4" marker-end="url(#arrow-blue)"/>
+
+    <g>
+      <rect x="70" y="504" width="360" height="66" rx="10" fill="#ffffff" stroke="#dbe3ef"/>
+      <circle cx="92" cy="526" r="10" fill="#1d4ed8"/><text class="step-no" x="92" y="530" text-anchor="middle">5</text>
+      <text class="step-title" x="112" y="530">claim 过期回收</text>
+      <text class="step-desc" x="112" y="549">owner 心跳超过 claim-stale</text>
+      <text class="step-desc" x="112" y="564" fill="#94a3b8">rename 到 archive/；Attempt=LOST</text>
+    </g>
+    <path d="M250 570V584" stroke="#1d4ed8" stroke-width="1.5" stroke-dasharray="5 4" marker-end="url(#arrow-blue)"/>
+
+    <g>
+      <rect x="70" y="586" width="360" height="66" rx="10" fill="#ffffff" stroke="#dbe3ef"/>
+      <circle cx="92" cy="608" r="10" fill="#1d4ed8"/><text class="step-no" x="92" y="612" text-anchor="middle">6</text>
+      <text class="step-title" x="112" y="612">按策略重试</text>
+      <text class="step-desc" x="112" y="631">WORKER_LOST 默认在 retry_on 中</text>
+      <text class="step-desc" x="112" y="646" fill="#94a3b8">创建新 Attempt，优先换 Worker</text>
+    </g>
+
+    <rect x="70" y="682" width="360" height="72" rx="10" fill="#eff6ff" stroke="#bfdbfe"/>
+    <text class="result" x="86" y="706"><tspan font-weight="700" fill="#1e40af">结果：</tspan>旧进程被清理；旧执行不能写回。</text>
+    <text class="result" x="86" y="726">最坏恢复延迟 = watchdog + claim stale + 扫描周期。</text>
+    <text class="result" x="86" y="744" fill="#64748b">所以 claim-stale 必须覆盖 watchdog + 清理宽限。</text>
+
+    <!-- ================= Panel B ================= -->
+    <g filter="url(#shadow)"><rect x="490" y="100" width="420" height="720" rx="16" fill="#ffffff" stroke="#e2e8f0"/></g>
+    <rect x="490" y="100" width="420" height="52" rx="16" fill="#b45309"/>
+    <rect x="490" y="132" width="420" height="20" fill="#b45309"/>
+    <text class="panel-title" x="514" y="124">B · 任务失败 / 超时</text>
+    <text class="panel-sub" x="514" y="141">命令自己结束，但结果不成功</text>
+
+    <g>
+      <rect x="520" y="176" width="360" height="66" rx="10" fill="#ffffff" stroke="#dbe3ef"/>
+      <circle cx="542" cy="198" r="10" fill="#b45309"/><text class="step-no" x="542" y="202" text-anchor="middle">1</text>
+      <text class="step-title" x="562" y="202">退出码非 0 / OOM</text>
+      <text class="step-desc" x="562" y="221">NONZERO_EXIT；stderr 命中显存特征</text>
+      <text class="step-desc" x="562" y="236" fill="#94a3b8">记录 exit_code 与 stderr 尾部</text>
+    </g>
+    <path d="M700 242V256" stroke="#b45309" stroke-width="1.5" marker-end="url(#arrow-amber)"/>
+    <text class="step-desc" x="708" y="254" fill="#b45309">或</text>
+
+    <g>
+      <rect x="520" y="258" width="360" height="66" rx="10" fill="#ffffff" stroke="#dbe3ef"/>
+      <circle cx="542" cy="280" r="10" fill="#b45309"/><text class="step-no" x="542" y="284" text-anchor="middle">2</text>
+      <text class="step-title" x="562" y="284">超时</text>
+      <text class="step-desc" x="562" y="303">运行时间超过 --timeout</text>
+      <text class="step-desc" x="562" y="318" fill="#94a3b8">与取消共用进程组清理流程</text>
+    </g>
+    <path d="M700 324V338" stroke="#b45309" stroke-width="1.5" marker-end="url(#arrow-amber)"/>
+    <text class="step-desc" x="708" y="336" fill="#b45309">或</text>
+
+    <g>
+      <rect x="520" y="340" width="360" height="66" rx="10" fill="#ffffff" stroke="#dbe3ef"/>
+      <circle cx="542" cy="362" r="10" fill="#b45309"/><text class="step-no" x="542" y="366" text-anchor="middle">3</text>
+      <text class="step-title" x="562" y="366">结果契约失败</text>
+      <text class="step-desc" x="562" y="385">文件缺失、JSON 无效或字段不匹配</text>
+      <text class="step-desc" x="562" y="400" fill="#94a3b8">RESULT_INVALID；默认不自动重试</text>
+    </g>
+    <path d="M700 406V420" stroke="#b45309" stroke-width="1.5" marker-end="url(#arrow-amber)"/>
+
+    <g>
+      <rect x="520" y="422" width="360" height="66" rx="10" fill="#ffffff" stroke="#dbe3ef"/>
+      <circle cx="542" cy="444" r="10" fill="#b45309"/><text class="step-no" x="542" y="448" text-anchor="middle">4</text>
+      <text class="step-title" x="562" y="448">查 retry_on 与剩余次数</text>
+      <text class="step-desc" x="562" y="467">失败类型是否在自动重试列表</text>
+      <text class="step-desc" x="562" y="482" fill="#94a3b8">execution_count 是否已达 max_attempts</text>
+    </g>
+    <path d="M700 488V502" stroke="#b45309" stroke-width="1.5" marker-end="url(#arrow-amber)"/>
+
+    <g>
+      <rect x="520" y="504" width="360" height="66" rx="10" fill="#ffffff" stroke="#dbe3ef"/>
+      <circle cx="542" cy="526" r="10" fill="#b45309"/><text class="step-no" x="542" y="530" text-anchor="middle">5</text>
+      <text class="step-title" x="562" y="530">RETRY_WAIT</text>
+      <text class="step-desc" x="562" y="549">指数退避，受最大延迟限制</text>
+      <text class="step-desc" x="562" y="564" fill="#94a3b8">期间任务不会被认领</text>
+    </g>
+    <path d="M700 570V584" stroke="#b45309" stroke-width="1.5" stroke-dasharray="5 4" marker-end="url(#arrow-amber)"/>
+
+    <g>
+      <rect x="520" y="586" width="360" height="66" rx="10" fill="#ffffff" stroke="#dbe3ef"/>
+      <circle cx="542" cy="608" r="10" fill="#b45309"/><text class="step-no" x="542" y="612" text-anchor="middle">6</text>
+      <text class="step-title" x="562" y="612">新 Attempt 或 FAILED</text>
+      <text class="step-desc" x="562" y="631">可重试：新目录、新日志、新编号</text>
+      <text class="step-desc" x="562" y="646" fill="#94a3b8">否则终态 FAILED，等待人工 retry</text>
+    </g>
+
+    <rect x="520" y="682" width="360" height="72" rx="10" fill="#fffbeb" stroke="#fde68a"/>
+    <text class="result" x="536" y="706"><tspan font-weight="700" fill="#92400e">结果：</tspan>旧 Attempt 日志永久保留，不被覆盖。</text>
+    <text class="result" x="536" y="726">OOM / WORKER_LOST 默认优先换一台 Worker。</text>
+    <text class="result" x="536" y="744" fill="#64748b">RESULT_INVALID 修结果或代码后人工 retry。</text>
+
+    <!-- ================= Panel C ================= -->
+    <g filter="url(#shadow)"><rect x="940" y="100" width="420" height="720" rx="16" fill="#ffffff" stroke="#e2e8f0"/></g>
+    <rect x="940" y="100" width="420" height="52" rx="16" fill="#be123c"/>
+    <rect x="940" y="132" width="420" height="20" fill="#be123c"/>
+    <text class="panel-title" x="964" y="124">C · 取消 / Agent 正常关停</text>
+    <text class="panel-sub" x="964" y="141">用户或运维主动停止</text>
+
+    <g>
+      <rect x="970" y="176" width="360" height="66" rx="10" fill="#ffffff" stroke="#dbe3ef"/>
+      <circle cx="992" cy="198" r="10" fill="#be123c"/><text class="step-no" x="992" y="202" text-anchor="middle">1</text>
+      <text class="step-title" x="1012" y="202">发出停止请求</text>
+      <text class="step-desc" x="1012" y="221">dw task cancel / dw agent stop</text>
+      <text class="step-desc" x="1012" y="236" fill="#94a3b8">不通过 SSH，也不直接 kill</text>
+    </g>
+    <path d="M1150 242V256" stroke="#be123c" stroke-width="1.5" marker-end="url(#arrow-rose)"/>
+
+    <g>
+      <rect x="970" y="258" width="360" height="66" rx="10" fill="#ffffff" stroke="#dbe3ef"/>
+      <circle cx="992" cy="280" r="10" fill="#be123c"/><text class="step-no" x="992" y="284" text-anchor="middle">2</text>
+      <text class="step-title" x="1012" y="284">先提交状态</text>
+      <text class="step-desc" x="1012" y="303">任务 → CANCELLING；Worker → STOP</text>
+      <text class="step-desc" x="1012" y="318" fill="#94a3b8">先状态、后控制标记，避免竞态</text>
+    </g>
+    <path d="M1150 324V338" stroke="#be123c" stroke-width="1.5" marker-end="url(#arrow-rose)"/>
+
+    <g>
+      <rect x="970" y="340" width="360" height="66" rx="10" fill="#ffffff" stroke="#dbe3ef"/>
+      <circle cx="992" cy="362" r="10" fill="#be123c"/><text class="step-no" x="992" y="366" text-anchor="middle">3</text>
+      <text class="step-title" x="1012" y="366">执行端发现请求</text>
+      <text class="step-desc" x="1012" y="385">Agent 读 cancel.json / control.json</text>
+      <text class="step-desc" x="1012" y="400" fill="#94a3b8">运行中的 Attempt 进入清理</text>
+    </g>
+    <path d="M1150 406V420" stroke="#be123c" stroke-width="1.5" marker-end="url(#arrow-rose)"/>
+
+    <g>
+      <rect x="970" y="422" width="360" height="66" rx="10" fill="#ffffff" stroke="#dbe3ef"/>
+      <circle cx="992" cy="444" r="10" fill="#be123c"/><text class="step-no" x="992" y="448" text-anchor="middle">4</text>
+      <text class="step-title" x="1012" y="448">终止进程组</text>
+      <text class="step-desc" x="1012" y="467">SIGTERM → terminate-grace → SIGKILL</text>
+      <text class="step-desc" x="1012" y="482" fill="#94a3b8">只覆盖本任务进程组，不杀整台机器</text>
+    </g>
+    <path d="M1150 488V502" stroke="#be123c" stroke-width="1.5" marker-end="url(#arrow-rose)"/>
+
+    <g>
+      <rect x="970" y="504" width="360" height="66" rx="10" fill="#ffffff" stroke="#dbe3ef"/>
+      <circle cx="992" cy="526" r="10" fill="#be123c"/><text class="step-no" x="992" y="530" text-anchor="middle">5</text>
+      <text class="step-title" x="1012" y="530">写回终态</text>
+      <text class="step-desc" x="1012" y="549">CANCELLED，或 AGENT_SHUTDOWN</text>
+      <text class="step-desc" x="1012" y="564" fill="#94a3b8">completion.json + 新的 heartbeat</text>
+    </g>
+    <path d="M1150 570V584" stroke="#be123c" stroke-width="1.5" stroke-dasharray="5 4" marker-end="url(#arrow-rose)"/>
+
+    <g>
+      <rect x="970" y="586" width="360" height="66" rx="10" fill="#ffffff" stroke="#dbe3ef"/>
+      <circle cx="992" cy="608" r="10" fill="#be123c"/><text class="step-no" x="992" y="612" text-anchor="middle">6</text>
+      <text class="step-title" x="1012" y="612">是否重试</text>
+      <text class="step-desc" x="1012" y="631">CANCELLED 不自动重试</text>
+      <text class="step-desc" x="1012" y="646" fill="#94a3b8">AGENT_SHUTDOWN 默认可重试</text>
+    </g>
+
+    <rect x="970" y="682" width="360" height="72" rx="10" fill="#fff1f2" stroke="#fecdd3"/>
+    <text class="result" x="986" y="706"><tspan font-weight="700" fill="#9f1239">结果：</tspan>取消不会被当成普通 QUEUED 任务。</text>
+    <text class="result" x="986" y="726">重试必须显式执行，或由 retry_on 决定。</text>
+    <text class="result" x="986" y="744" fill="#64748b">人工 retry 先清取消标记，再改 QUEUED。</text>
+
+    <!-- footer -->
+    <rect x="40" y="844" width="1320" height="38" rx="9" fill="#0f172a"/>
+    <text class="foot" x="58" y="868" fill="#e2e8f0">恢复不是瞬时的：最坏延迟 = wrapper watchdog + claim stale + 扫描周期 + 文件系统可见性。不要把 claim-stale 设得比存储故障恢复时间还短。</text>
+  </g>
+</svg>

@@ -1,0 +1,230 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="1400" height="820" viewBox="0 0 1400 820"
+     role="img" aria-labelledby="fig3-title fig3-desc">
+  <title id="fig3-title">任务执行过程中 DW_ROOT 目录如何生长</title>
+  <desc id="fig3-desc">展示提交、认领、启动、完成、重试五个阶段分别在 DW_ROOT 中新增哪些文件和目录，说明每次执行使用独立 Attempt，失败日志不会被覆盖。</desc>
+
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#f8fafc"/><stop offset="1" stop-color="#eef3f9"/>
+    </linearGradient>
+    <filter id="shadow" x="-20%" y="-20%" width="140%" height="150%">
+      <feDropShadow dx="0" dy="7" stdDeviation="9" flood-color="#0f172a" flood-opacity="0.07"/>
+    </filter>
+    <marker id="arrow" markerWidth="8" markerHeight="8" refX="6.5" refY="2.6" orient="auto">
+      <path d="M0 0L6.5 2.6L0 5.2Z" fill="#94a3b8"/>
+    </marker>
+    <style>
+      .sans { font-family: Inter, "Noto Sans SC", "PingFang SC", "Microsoft YaHei", "WenQuanYi Zen Hei", sans-serif; }
+      .mono { font-family: "JetBrains Mono", "SFMono-Regular", Consolas, "Liberation Mono", "WenQuanYi Zen Hei Mono", monospace; }
+      .h1 { font-size: 26px; font-weight: 700; fill: #0f172a; }
+      .sub { font-size: 13px; fill: #64748b; }
+      .stage { font-size: 12px; font-weight: 700; fill: #ffffff; }
+      .stage-no { font-size: 11px; font-weight: 700; fill: #ffffff; }
+      .trigger { font-size: 9.4px; font-weight: 700; fill: #64748b; letter-spacing: 0.5px; }
+      .trig-text { font-size: 10.5px; fill: #334155; }
+      .tree { font-size: 10.4px; }
+      .new { fill: #0f766e; font-weight: 700; }
+      .old { fill: #94a3b8; }
+      .res-label { font-size: 9.4px; font-weight: 700; fill: #64748b; letter-spacing: 0.5px; }
+      .res { font-size: 10.5px; fill: #334155; }
+      .cmd { font-size: 9.4px; fill: #e2e8f0; }
+      .band-title { font-size: 11.5px; font-weight: 700; fill: #0f172a; }
+      .band-sub { font-size: 9.8px; fill: #64748b; }
+      .foot { font-size: 11px; fill: #475569; }
+    </style>
+  </defs>
+
+  <rect width="1400" height="820" fill="url(#bg)"/>
+
+  <g class="sans">
+    <text class="h1" x="40" y="50">一个任务走完，DW_ROOT 里长出了什么</text>
+    <text class="sub" x="40" y="76">青色 = 本阶段新增或更新；灰色 = 之前已经存在。所有路径都在共享目录内，不写本机私有状态。</text>
+
+    <!-- connectors -->
+    <g stroke="#cbd5e1" stroke-width="1.5" fill="none">
+      <path d="M282 125H304" marker-end="url(#arrow)"/>
+      <path d="M552 125H574" marker-end="url(#arrow)"/>
+      <path d="M822 125H844" marker-end="url(#arrow)"/>
+      <path d="M1092 125H1114" marker-end="url(#arrow)"/>
+    </g>
+  </g>
+
+  <!-- stage 1 -->
+  <g class="sans">
+    <rect x="40" y="104" width="240" height="42" rx="10" fill="#0f766e"/>
+    <circle cx="62" cy="125" r="11" fill="#ffffff" opacity="0.18"/>
+    <text class="stage-no" x="62" y="129" text-anchor="middle">1</text>
+    <text class="stage" x="82" y="129">提交：原子发布</text>
+    <g filter="url(#shadow)"><rect x="40" y="160" width="240" height="450" rx="14" fill="#ffffff" stroke="#e2e8f0"/></g>
+
+    <text class="trigger" x="56" y="186">触发</text>
+    <text class="trig-text" x="56" y="203">dw-run / dw task submit</text>
+    <path d="M56 216H264" stroke="#eef2f7"/>
+
+    <g class="mono tree">
+      <text x="56" y="242" class="new">tasks/&lt;task-id&gt;/</text>
+      <text x="56" y="264" class="new">├ spec.json</text>
+      <text x="56" y="286" class="new">├ state.json</text>
+      <text x="56" y="308" class="new">├ control/</text>
+      <text x="56" y="330" class="new">└ attempts/</text>
+    </g>
+    <text x="212" y="286" class="mono" font-size="9.4" fill="#0f766e">QUEUED</text>
+
+    <path d="M56 396H264" stroke="#eef2f7"/>
+    <text class="res-label" x="56" y="418">结果</text>
+    <text class="res" x="56" y="436">任务已排队，等待 Agent 扫描。</text>
+    <text class="res" x="56" y="454" fill="#64748b">spec.json 发布后不可修改。</text>
+
+    <rect x="52" y="480" width="216" height="34" rx="8" fill="#0f172a"/>
+    <text class="mono cmd" x="64" y="501">dw task show &lt;task-id&gt;</text>
+  </g>
+
+  <!-- stage 2 -->
+  <g class="sans">
+    <rect x="310" y="104" width="240" height="42" rx="10" fill="#1d4ed8"/>
+    <circle cx="332" cy="125" r="11" fill="#ffffff" opacity="0.18"/>
+    <text class="stage-no" x="332" y="129" text-anchor="middle">2</text>
+    <text class="stage" x="352" y="129">认领：mkdir 竞争</text>
+    <g filter="url(#shadow)"><rect x="310" y="160" width="240" height="450" rx="14" fill="#ffffff" stroke="#e2e8f0"/></g>
+
+    <text class="trigger" x="326" y="186">触发</text>
+    <text class="trig-text" x="326" y="203">某个 Agent 抢到 claim</text>
+    <path d="M326 216H534" stroke="#eef2f7"/>
+
+    <g class="mono tree">
+      <text x="326" y="242" class="new">claims/&lt;task-id&gt;.claim/</text>
+      <text x="326" y="264" class="new">└ owner.json + token</text>
+      <text x="326" y="286" class="old">tasks/&lt;task-id&gt;/attempts/</text>
+      <text x="326" y="308" class="new">└ 0001-att_x/</text>
+      <text x="326" y="330" class="new">  ├ attempt.json</text>
+      <text x="326" y="352" class="new">  ├ logs/</text>
+      <text x="326" y="374" class="new">  └ output/</text>
+    </g>
+
+    <path d="M326 396H534" stroke="#eef2f7"/>
+    <text class="res-label" x="326" y="418">结果</text>
+    <text class="res" x="326" y="436">只有一个 Agent 能 mkdir 成功。</text>
+    <text class="res" x="326" y="454" fill="#64748b">state=RUNNING，Attempt 1 建立。</text>
+
+    <rect x="322" y="480" width="216" height="34" rx="8" fill="#0f172a"/>
+    <text class="mono cmd" x="334" y="501">dw worker list</text>
+  </g>
+
+  <!-- stage 3 -->
+  <g class="sans">
+    <rect x="580" y="104" width="240" height="42" rx="10" fill="#6d28d9"/>
+    <circle cx="602" cy="125" r="11" fill="#ffffff" opacity="0.18"/>
+    <text class="stage-no" x="602" y="129" text-anchor="middle">3</text>
+    <text class="stage" x="622" y="129">启动：先提交再授权</text>
+    <g filter="url(#shadow)"><rect x="580" y="160" width="240" height="450" rx="14" fill="#ffffff" stroke="#e2e8f0"/></g>
+
+    <text class="trigger" x="596" y="186">触发</text>
+    <text class="trig-text" x="596" y="203">wrapper 等待 launch 管道</text>
+    <path d="M596 216H804" stroke="#eef2f7"/>
+
+    <g class="mono tree">
+      <text x="596" y="242" class="old">0001-att_x/</text>
+      <text x="596" y="264" class="new">├ start.json</text>
+      <text x="596" y="286" class="old">├ logs/</text>
+      <text x="596" y="308" class="new">│ ├ stdout.log</text>
+      <text x="596" y="330" class="new">│ ├ stderr.log</text>
+      <text x="596" y="352" class="new">│ └ agent.jsonl</text>
+      <text x="596" y="374" class="old">└ output/</text>
+    </g>
+
+    <path d="M596 396H804" stroke="#eef2f7"/>
+    <text class="res-label" x="596" y="418">结果</text>
+    <text class="res" x="596" y="436">start.json 提交后才发授权。</text>
+    <text class="res" x="596" y="454" fill="#64748b">命令此时才真正开始执行。</text>
+
+    <rect x="592" y="480" width="216" height="34" rx="8" fill="#0f172a"/>
+    <text class="mono cmd" x="604" y="501">dw task logs &lt;id&gt; -f</text>
+  </g>
+
+  <!-- stage 4 -->
+  <g class="sans">
+    <rect x="850" y="104" width="240" height="42" rx="10" fill="#0f766e"/>
+    <circle cx="872" cy="125" r="11" fill="#ffffff" opacity="0.18"/>
+    <text class="stage-no" x="872" y="129" text-anchor="middle">4</text>
+    <text class="stage" x="892" y="129">完成：写回终态</text>
+    <g filter="url(#shadow)"><rect x="850" y="160" width="240" height="450" rx="14" fill="#ffffff" stroke="#e2e8f0"/></g>
+
+    <text class="trigger" x="866" y="186">触发</text>
+    <text class="trig-text" x="866" y="203">进程退出，Agent 校验身份</text>
+    <path d="M866 216H1074" stroke="#eef2f7"/>
+
+    <g class="mono tree">
+      <text x="866" y="242" class="old">0001-att_x/</text>
+      <text x="866" y="264" class="new">├ process-status.json</text>
+      <text x="866" y="286" class="new">├ completion.json</text>
+      <text x="866" y="308" class="new">└ tasks/&lt;task-id&gt;/final.json</text>
+    </g>
+    <text x="866" y="334" class="mono new" font-size="10">state=SUCCEEDED / FAILED</text>
+
+    <path d="M866 396H1074" stroke="#eef2f7"/>
+    <text class="res-label" x="866" y="418">结果</text>
+    <text class="res" x="866" y="436">final.json 只引用获胜 Attempt。</text>
+    <text class="res" x="866" y="454" fill="#64748b">不复制日志，不覆盖失败证据。</text>
+
+    <rect x="862" y="480" width="216" height="34" rx="8" fill="#0f172a"/>
+    <text class="mono cmd" x="874" y="501">dw task show &lt;id&gt;</text>
+  </g>
+
+  <!-- stage 5 -->
+  <g class="sans">
+    <rect x="1120" y="104" width="240" height="42" rx="10" fill="#b45309"/>
+    <circle cx="1142" cy="125" r="11" fill="#ffffff" opacity="0.18"/>
+    <text class="stage-no" x="1142" y="129" text-anchor="middle">5</text>
+    <text class="stage" x="1162" y="129">重试：新 Attempt</text>
+    <g filter="url(#shadow)"><rect x="1120" y="160" width="240" height="450" rx="14" fill="#ffffff" stroke="#e2e8f0"/></g>
+
+    <text class="trigger" x="1136" y="186">触发</text>
+    <text class="trig-text" x="1136" y="203">失败且 retry_on 允许</text>
+    <path d="M1136 216H1344" stroke="#eef2f7"/>
+
+    <g class="mono tree">
+      <text x="1136" y="242" class="old">attempts/</text>
+      <text x="1136" y="264" class="old">├ 0001-att_x/  保留</text>
+      <text x="1136" y="286" class="new">└ 0002-att_y/  新建</text>
+      <text x="1136" y="308" class="new">  ├ attempt.json</text>
+      <text x="1136" y="330" class="new">  ├ logs/</text>
+      <text x="1136" y="352" class="new">  └ output/</text>
+    </g>
+    <text x="1136" y="378" class="mono new" font-size="10">state=RETRY_WAIT → RUNNING</text>
+
+    <path d="M1136 396H1344" stroke="#eef2f7"/>
+    <text class="res-label" x="1136" y="418">结果</text>
+    <text class="res" x="1136" y="436">每个 Attempt 独立日志与输出。</text>
+    <text class="res" x="1136" y="454" fill="#64748b">退避与最大次数由 TaskSpec 决定。</text>
+
+    <rect x="1132" y="480" width="216" height="34" rx="8" fill="#0f172a"/>
+    <text class="mono cmd" x="1144" y="501">dw task logs &lt;id&gt; --attempt-id</text>
+  </g>
+
+  <!-- supporting directories -->
+  <g class="sans">
+    <rect x="40" y="636" width="250" height="64" rx="10" fill="#ffffff" stroke="#e2e8f0"/>
+    <text class="mono band-title" x="54" y="660" fill="#0f766e">claims/</text>
+    <text class="band-sub" x="54" y="678">认领锁 + owner token</text>
+
+    <rect x="308" y="636" width="250" height="64" rx="10" fill="#ffffff" stroke="#e2e8f0"/>
+    <text class="mono band-title" x="322" y="660" fill="#1d4ed8">workers/</text>
+    <text class="band-sub" x="322" y="678">注册、session、心跳、控制</text>
+
+    <rect x="576" y="636" width="250" height="64" rx="10" fill="#ffffff" stroke="#e2e8f0"/>
+    <text class="mono band-title" x="590" y="660" fill="#6d28d9">events/</text>
+    <text class="band-sub" x="590" y="678">不可变事件，用于审计</text>
+
+    <rect x="844" y="636" width="250" height="64" rx="10" fill="#ffffff" stroke="#e2e8f0"/>
+    <text class="mono band-title" x="858" y="660" fill="#b45309">locks/</text>
+    <text class="band-sub" x="858" y="678">内核文件锁，保护临界区</text>
+
+    <rect x="1112" y="636" width="250" height="64" rx="10" fill="#ffffff" stroke="#e2e8f0"/>
+    <text class="mono band-title" x="1126" y="660" fill="#475569">archive/ + tmp/</text>
+    <text class="band-sub" x="1126" y="678">故障证据归档 / 原子暂存</text>
+
+    <rect x="40" y="730" width="1320" height="46" rx="10" fill="#fffbeb" stroke="#fde68a"/>
+    <text class="foot" x="58" y="758"><tspan font-weight="700" fill="#92400e">不要手工编辑</tspan> state.json、owner.json、session.json —— 它们是权威状态与 fencing 身份；需要操作时使用 <tspan class="mono" fill="#92400e">dw</tspan> 命令。</text>
+  </g>
+</svg>
