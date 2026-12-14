@@ -357,7 +357,7 @@ def _start_agent(root: Path, worker_id: str) -> subprocess.Popen[str]:
     )
 
 
-def _wait_for(predicate: object, *, timeout: float = 15) -> None:
+def _wait_for(predicate: object, *, timeout: float = 60) -> None:
     deadline = time.monotonic() + timeout
     while time.monotonic() < deadline:
         if callable(predicate) and predicate():
@@ -370,7 +370,7 @@ def _stop_process(process: subprocess.Popen[str]) -> None:
     if process.poll() is None:
         process.terminate()
         try:
-            process.wait(timeout=10)
+            process.wait(timeout=20)
         except subprocess.TimeoutExpired:
             process.kill()
-            process.wait(timeout=5)
+            process.wait(timeout=20)

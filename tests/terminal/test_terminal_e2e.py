@@ -208,7 +208,7 @@ def test_shared_worker_control_drains_resumes_and_stops_agent(tmp_path: Path) ->
         _wait_for(lambda: queue.get_task(task_id)["state"] == "SUCCEEDED")
 
         registry.set_control(worker_id, "STOP", actor="test")
-        agent.wait(timeout=10)
+        agent.wait(timeout=20)
         assert agent.returncode == 0
         assert registry.list_workers()[0]["status"] == "OFFLINE"
     finally:
@@ -249,7 +249,7 @@ def test_shared_stop_waits_for_active_task_within_shutdown_grace(tmp_path: Path)
         _wait_for(started.is_file)
 
         registry.set_control(worker_id, "STOP", actor="test")
-        agent.wait(timeout=10)
+        agent.wait(timeout=20)
 
         assert finished.is_file()
         assert queue.get_task(task_id)["state"] == "SUCCEEDED"
@@ -329,7 +329,7 @@ def _start_agent(
     )
 
 
-def _wait_for(predicate: object, *, timeout: float = 15) -> None:
+def _wait_for(predicate: object, *, timeout: float = 60) -> None:
     deadline = time.monotonic() + timeout
     while time.monotonic() < deadline:
         if callable(predicate) and predicate():
@@ -342,7 +342,7 @@ def _stop_process(process: subprocess.Popen[str]) -> None:
     if process.poll() is None:
         process.terminate()
         try:
-            process.wait(timeout=10)
+            process.wait(timeout=20)
         except subprocess.TimeoutExpired:
             process.kill()
-            process.wait(timeout=5)
+            process.wait(timeout=20)

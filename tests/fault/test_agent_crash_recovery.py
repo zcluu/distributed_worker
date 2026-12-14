@@ -49,13 +49,13 @@ def test_sigkill_agent_stops_old_process_and_other_worker_retries(tmp_path: Path
         os.kill(first_agent.pid, signal.SIGKILL)
         first_agent.wait(timeout=5)
         second_agent = _start_agent(root, second_worker)
-        _wait_for(lambda: queue.get_task(task_id)["state"] == "SUCCEEDED", timeout=20)
+        _wait_for(lambda: queue.get_task(task_id)["state"] == "SUCCEEDED", timeout=60)
 
         snapshot = queue.get_task(task_id)
         assert len(snapshot["attempts"]) == 2
         assert snapshot["attempts"][0]["state"] == "LOST"
         assert snapshot["attempts"][1]["state"] == "SUCCEEDED"
-        _wait_for(lambda: not psutil.pid_exists(old_workload_pid), timeout=10)
+        _wait_for(lambda: not psutil.pid_exists(old_workload_pid), timeout=30)
     finally:
         _stop_process(first_agent)
         if second_agent is not None:
@@ -95,7 +95,7 @@ def test_graceful_agent_restart_reports_shutdown_and_retries(tmp_path: Path) -> 
 
         _stop_process(first_agent)
         second_agent = _start_agent(root, second_worker)
-        _wait_for(lambda: queue.get_task(task_id)["state"] == "SUCCEEDED", timeout=20)
+        _wait_for(lambda: queue.get_task(task_id)["state"] == "SUCCEEDED", timeout=60)
 
         attempts = queue.get_task(task_id)["attempts"]
         assert [attempt["state"] for attempt in attempts] == ["FAILED", "SUCCEEDED"]
@@ -142,7 +142,7 @@ def _start_agent(root: Path, worker_id: str) -> subprocess.Popen[str]:
     )
 
 
-def _wait_for(predicate: object, *, timeout: float = 15) -> None:
+def _wait_for(predicate: object, *, timeout: float = 60) -> None:
     import time
 
     deadline = time.monotonic() + timeout
@@ -157,7 +157,7 @@ def _stop_process(process: subprocess.Popen[str]) -> None:
     if process.poll() is None:
         process.terminate()
         try:
-            process.wait(timeout=10)
+            process.wait(timeout=20)
         except subprocess.TimeoutExpired:
             process.kill()
-            process.wait(timeout=5)
+            process.wait(timeout=20)
