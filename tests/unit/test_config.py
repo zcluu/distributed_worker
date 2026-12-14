@@ -4,7 +4,12 @@ from pathlib import Path
 
 import pytest
 
-from distributed_worker.config import AgentSettings, load_user_config, save_root_config
+from distributed_worker.config import (
+    AgentSettings,
+    load_user_config,
+    resolve_concurrency_limits,
+    save_root_config,
+)
 from distributed_worker.errors import DistributedWorkerError
 
 
@@ -68,4 +73,65 @@ def test_agent_timing_relationships_reject_unsafe_values(
             root=tmp_path,
             worker_id="worker-unsafe-timing",
             **overrides,
+        )
+
+def test_concurrency_limits_default_to_one_task_per_visible_gpu() -> None:
+    assert resolve_concurrency_limits(
+        max_concurrent_tasks=None,
+        max_tasks_per_gpu=None,
+        gpu_count=3,
+    ) == (3, 1)
+
+
+def test_concurrency_limits_use_total_only_when_only_max_tasks_is_set() -> None:
+    assert resolve_concurrency_limits(
+        max_concurrent_tasks=5,
+        max_tasks_per_gpu=None,
+        gpu_count=3,
+    ) == (5, 0)
+
+
+def test_concurrency_limits_derive_total_from_per_gpu_cap() -> None:
+    assert resolve_concurrency_limits(
+        max_concurrent_tasks=None,
+        max_tasks_per_gpu=2,
+        gpu_count=3,
+    ) == (6, 2)
+
+
+def test_concurrency_limits_intersect_explicit_values() -> None:
+    assert resolve_concurrency_limits(
+        max_concurrent_tasks=4,
+        max_tasks_per_gpu=2,
+        gpu_count=3,
+    ) == (4, 2)
+
+
+def test_concurrency_limits_treat_zero_per_gpu_cap_as_no_cap() -> None:
+    assert resolve_concurrency_limits(
+        max_concurrent_tasks=None,
+        max_tasks_per_gpu=0,
+        gpu_count=3,
+    ) == (3, 0)
+
+
+def test_concurrency_limits_keep_cpu_only_hosts_at_one() -> None:
+    assert resolve_concurrency_limits(
+        max_concurrent_tasks=None,
+        max_tasks_per_gpu=None,
+        gpu_count=0,
+    ) == (1, 1)
+    assert resolve_concurrency_limits(
+        max_concurrent_tasks=None,
+        max_tasks_per_gpu=2,
+        gpu_count=0,
+    ) == (1, 2)
+
+
+def test_concurrency_limits_reject_derived_total_above_safety_bound() -> None:
+    with pytest.raises(ValueError, match="exceeds 256"):
+        resolve_concurrency_limits(
+            max_concurrent_tasks=None,
+            max_tasks_per_gpu=200,
+            gpu_count=2,
         )

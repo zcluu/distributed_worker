@@ -10,7 +10,7 @@ from datetime import UTC, datetime
 from distributed_worker import __version__
 from distributed_worker.agent.executor import AttemptExecutor
 from distributed_worker.agent.inventory import HostInventory, ResourcePool
-from distributed_worker.config import AgentSettings
+from distributed_worker.config import AgentSettings, resolve_concurrency_limits
 from distributed_worker.errors import DistributedWorkerError
 from distributed_worker.filesystem.models import ClaimGrant, WorkerRegistration, WorkerSession
 from distributed_worker.filesystem.queue import FilesystemQueue
@@ -37,10 +37,15 @@ class AgentDaemon:
             create=False,
         )
         self.inventory = HostInventory(settings.gpu_selectors)
+        self.max_concurrent_tasks, self.max_tasks_per_gpu = resolve_concurrency_limits(
+            max_concurrent_tasks=settings.max_concurrent_tasks,
+            max_tasks_per_gpu=settings.max_tasks_per_gpu,
+            gpu_count=len(self.inventory.capacity.gpus),
+        )
         self.pool = ResourcePool(
             self.inventory,
             settings.labels,
-            max_tasks_per_gpu=settings.max_tasks_per_gpu,
+            max_tasks_per_gpu=self.max_tasks_per_gpu,
         )
         self.stop_event = threading.Event()
         self.force_stop_event = threading.Event()
@@ -60,10 +65,12 @@ class AgentDaemon:
         session = self.registry.register(registration)
         self._session = session
         logger.info(
-            "worker registered: id=%s root=%s gpus=%d",
+            "worker registered: id=%s root=%s gpus=%d max_tasks=%d max_tasks_per_gpu=%d",
             self.worker_id,
             self.queue.root,
             len(self.inventory.capacity.gpus),
+            self.max_concurrent_tasks,
+            self.max_tasks_per_gpu,
         )
         next_heartbeat = 0.0
         try:
@@ -126,7 +133,7 @@ class AgentDaemon:
         claimed_any = False
         while not self.stop_event.is_set():
             with self._active_lock:
-                if len(self._active) >= self.settings.max_concurrent_tasks:
+                if len(self._active) >= self.max_concurrent_tasks:
                     return claimed_any
             candidate_ids = self.queue.candidate_task_ids(
                 worker_id=self.worker_id,

@@ -19,8 +19,8 @@ class ConfigModel(BaseModel):
 
 class AgentConfigFile(ConfigModel):
     gpu_selectors: list[str] = Field(default_factory=lambda: ["all"])
-    max_concurrent_tasks: int = Field(default=1, ge=1, le=256)
-    max_tasks_per_gpu: int = Field(default=0, ge=0, le=256)
+    max_concurrent_tasks: int | None = Field(default=None, ge=1, le=256)
+    max_tasks_per_gpu: int | None = Field(default=None, ge=0, le=256)
     accepted_queues: list[str] = Field(default_factory=lambda: ["default"])
     labels: dict[str, str] = Field(default_factory=dict)
 
@@ -39,8 +39,8 @@ class AgentSettings(ConfigModel):
     root: Path
     worker_id: str
     gpu_selectors: list[str] = Field(default_factory=lambda: ["all"])
-    max_concurrent_tasks: int = Field(default=1, ge=1, le=256)
-    max_tasks_per_gpu: int = Field(default=0, ge=0, le=256)
+    max_concurrent_tasks: int | None = Field(default=None, ge=1, le=256)
+    max_tasks_per_gpu: int | None = Field(default=None, ge=0, le=256)
     accepted_queues: list[str] = Field(default_factory=lambda: ["default"])
     labels: dict[str, str] = Field(default_factory=dict)
     poll_interval_seconds: float = Field(default=1, gt=0, le=60)
@@ -81,6 +81,39 @@ class AgentSettings(ConfigModel):
                 "orphan_terminate_grace_seconds, and a 1 second recovery margin"
             )
         return self
+
+
+def resolve_concurrency_limits(
+    *,
+    max_concurrent_tasks: int | None,
+    max_tasks_per_gpu: int | None,
+    gpu_count: int,
+) -> tuple[int, int]:
+    """Resolve total and per-GPU concurrency from the two optional limits.
+
+    - both omitted: one task per GPU (one total when no GPU is visible)
+    - only ``max_concurrent_tasks``: that total, with no per-GPU cap
+    - only ``max_tasks_per_gpu``: total is cap x GPU count
+    - both: both constraints apply (intersection)
+    """
+    gpus = max(0, gpu_count)
+    if max_concurrent_tasks is not None:
+        per_gpu = 0 if max_tasks_per_gpu is None else max_tasks_per_gpu
+        return max_concurrent_tasks, per_gpu
+    if max_tasks_per_gpu is not None:
+        if gpus == 0:
+            return 1, max_tasks_per_gpu
+        if max_tasks_per_gpu == 0:
+            return gpus, 0
+        total = max_tasks_per_gpu * gpus
+        if total > 256:
+            raise ValueError(
+                "max_tasks_per_gpu times visible GPU count exceeds 256; "
+                "set --max-tasks explicitly"
+            )
+        return total, max_tasks_per_gpu
+    return max(1, gpus), 1
+
 
 
 class APISettings(ConfigModel):

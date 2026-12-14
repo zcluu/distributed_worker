@@ -17,6 +17,10 @@ Releases follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - Parameterized `dw-run` launcher with an explicit argv boundary and single-GPU admission options.
 - Background Agent lifecycle commands and compact shared-queue summary.
 
+### Changed
+
+- Agent concurrency now defaults to one task per visible GPU when neither `-x` nor `-G` is set. `-x` alone controls the total, `-G` alone derives the total, and specifying both applies both limits.
+
 ### Fixed
 
 - Slow launch authorization no longer trips the wrapper watchdog and misclassifies tasks as `LAUNCH_ERROR`.

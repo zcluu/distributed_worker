@@ -30,7 +30,12 @@ def build_parser() -> argparse.ArgumentParser:
         "-g",
         help="Comma-separated GPU indexes/UUIDs, or 'all' (default: all)",
     )
-    parser.add_argument("--max-tasks", "-x", type=int, help="Maximum concurrent tasks")
+    parser.add_argument(
+        "--max-tasks",
+        "-x",
+        type=int,
+        help="Maximum concurrent tasks; derived from -G and visible GPUs when omitted",
+    )
     parser.add_argument(
         "-G",
         "--gpu-max-tasks",
@@ -38,7 +43,7 @@ def build_parser() -> argparse.ArgumentParser:
         dest="max_tasks_per_gpu",
         type=int,
         metavar="N",
-        help="Maximum concurrent tasks per GPU; 0 means unlimited",
+        help="Maximum concurrent tasks per GPU; defaults to 1 when neither -x nor -G is set",
     )
     parser.add_argument(
         "--queues", "-q", help="Comma-separated accepted queues (default: default)"
