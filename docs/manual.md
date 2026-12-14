@@ -158,8 +158,14 @@ dw summary
 限制本机可用设备和并发：
 
 ```bash
-dw agent start -g 0,1 -x 2
+dw agent start -g 0,1 -x 2 -G 1
 ```
+
+- `-x` 限制 Agent 的总并发任务数；
+- `-G, --gpu-max-tasks` 限制每张 GPU 上的并发任务数，`0` 表示不限制；
+- 两者同时生效；例如 3 张卡设置 `-x 3 -G 1`，表示最多 3 个任务且每卡最多 1 个。
+- 该上限是单 Agent 的本地策略；同一台 GPU 机器应只启动一个 Agent，否则多个 Agent 会各自计数。
+- 计数对象是本 Agent 分配到该卡的 Attempt 数，不是操作系统进程数；外部进程仍由 `compute_processes` 和利用率门槛判断。
 
 前台诊断时可运行 `dw agent`（不加 `start`），日志直接输出到终端。
 
@@ -349,7 +355,7 @@ output_dir.mkdir(parents=True, exist_ok=True)
 
 - **执行者**：每个 Agent
 - **读哪里**：`tasks/*/state.json`、`workers/<id>/control.json`
-- **做了什么**：每 `--poll-seconds` 扫描一次；按逻辑队列、优先级、提交时间排序；受 `-x` 并发槽位限制。
+- **做了什么**：每 `--poll-seconds` 扫描一次；按逻辑队列、优先级、提交时间排序；受 `-x` 总并发槽位和 `-G/--gpu-max-tasks` 每卡上限限制。
 - **失败/跳过**：`control.json` 是 `DRAIN` 或 `STOP` 时不认领；任务不在接受的 queue 中不认领。
 
 ### 第 3 步：资源准入 —— 在认领之前判断

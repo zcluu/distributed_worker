@@ -37,7 +37,11 @@ class AgentDaemon:
             create=False,
         )
         self.inventory = HostInventory(settings.gpu_selectors)
-        self.pool = ResourcePool(self.inventory, settings.labels)
+        self.pool = ResourcePool(
+            self.inventory,
+            settings.labels,
+            max_tasks_per_gpu=settings.max_tasks_per_gpu,
+        )
         self.stop_event = threading.Event()
         self.force_stop_event = threading.Event()
         self._active: dict[str, tuple[AttemptExecutor, threading.Thread]] = {}

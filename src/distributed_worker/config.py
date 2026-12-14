@@ -20,6 +20,7 @@ class ConfigModel(BaseModel):
 class AgentConfigFile(ConfigModel):
     gpu_selectors: list[str] = Field(default_factory=lambda: ["all"])
     max_concurrent_tasks: int = Field(default=1, ge=1, le=256)
+    max_tasks_per_gpu: int = Field(default=0, ge=0, le=256)
     accepted_queues: list[str] = Field(default_factory=lambda: ["default"])
     labels: dict[str, str] = Field(default_factory=dict)
 
@@ -39,6 +40,7 @@ class AgentSettings(ConfigModel):
     worker_id: str
     gpu_selectors: list[str] = Field(default_factory=lambda: ["all"])
     max_concurrent_tasks: int = Field(default=1, ge=1, le=256)
+    max_tasks_per_gpu: int = Field(default=0, ge=0, le=256)
     accepted_queues: list[str] = Field(default_factory=lambda: ["default"])
     labels: dict[str, str] = Field(default_factory=dict)
     poll_interval_seconds: float = Field(default=1, gt=0, le=60)

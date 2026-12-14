@@ -149,9 +149,18 @@ class LocalReservation:
 
 
 class ResourcePool:
-    def __init__(self, inventory: HostInventory, labels: dict[str, str]) -> None:
+    def __init__(
+        self,
+        inventory: HostInventory,
+        labels: dict[str, str],
+        *,
+        max_tasks_per_gpu: int = 0,
+    ) -> None:
+        if max_tasks_per_gpu < 0:
+            raise ValueError("max_tasks_per_gpu must be non-negative")
         self.inventory = inventory
         self.labels = labels
+        self.max_tasks_per_gpu = max_tasks_per_gpu
         self._reservations: dict[str, LocalReservation] = {}
         self._lock = threading.Lock()
 
@@ -247,6 +256,8 @@ class ResourcePool:
             if resources.gpu_models and device.model not in resources.gpu_models:
                 continue
             active = active_by_gpu.get(status.uuid, [])
+            if self.max_tasks_per_gpu and len(active) >= self.max_tasks_per_gpu:
+                continue
             reserved_memory_mib = sum(item.gpu_memory_mib for item in active)
             if (
                 status.free_memory_mib - reserved_memory_mib

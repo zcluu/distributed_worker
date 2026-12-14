@@ -149,6 +149,9 @@ def test_short_option_contracts() -> None:
     agent_parser = agent_build_parser()
     api_parser = api_build_parser()
     assert agent_parser.parse_args(["-x", "4"]).max_tasks == 4
+    assert agent_parser.parse_args(["-G", "1"]).max_tasks_per_gpu == 1
+    assert agent_parser.parse_args(["--gpu-max-tasks", "2"]).max_tasks_per_gpu == 2
+    assert agent_parser.parse_args(["--max-tasks-per-gpu", "3"]).max_tasks_per_gpu == 3
     assert agent_parser.parse_args(["-k", "2.5"]).max_clock_skew_seconds == 2.5
     assert api_parser.parse_args(["-o", "9000"]).port == 9000
     with pytest.raises(SystemExit):

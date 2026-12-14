@@ -57,3 +57,56 @@ def test_worker_snapshot_marks_reserved_gpu_unavailable(tmp_path) -> None:
     assert assigned is not None
     assert assigned.gpu_uuids == ["GPU-test"]
     assert pool.snapshot().gpus[0].available is False
+
+
+def test_max_tasks_per_gpu_limits_even_shared_tasks(tmp_path) -> None:
+    inventory = cast(HostInventory, _FixedInventory())
+    pool = ResourcePool(inventory, labels={}, max_tasks_per_gpu=2)
+    task = TaskSpec(
+        name="shared-gpu-task",
+        execution=ExecutionSpec(argv=["/bin/true"], cwd=str(tmp_path)),
+        resources=ResourceSpec(
+            gpu_count=1,
+            gpu_memory_min_mib=1_000,
+            gpu_exclusive=False,
+        ),
+    )
+
+    assert pool.reserve("task-1", task, worker_id="worker-1") is not None
+    assert pool.reserve("task-2", task, worker_id="worker-1") is not None
+    assert pool.reserve("task-3", task, worker_id="worker-1") is None
+
+
+def test_max_tasks_per_gpu_one_forces_one_task_per_gpu(tmp_path) -> None:
+    inventory = cast(HostInventory, _FixedInventory())
+    pool = ResourcePool(inventory, labels={}, max_tasks_per_gpu=1)
+    task = TaskSpec(
+        name="shared-gpu-task",
+        execution=ExecutionSpec(argv=["/bin/true"], cwd=str(tmp_path)),
+        resources=ResourceSpec(
+            gpu_count=1,
+            gpu_memory_min_mib=1_000,
+            gpu_exclusive=False,
+        ),
+    )
+
+    assert pool.reserve("task-1", task, worker_id="worker-1") is not None
+    assert pool.reserve("task-2", task, worker_id="worker-1") is None
+
+
+def test_max_tasks_per_gpu_zero_keeps_unlimited_sharing(tmp_path) -> None:
+    inventory = cast(HostInventory, _FixedInventory())
+    pool = ResourcePool(inventory, labels={})
+    task = TaskSpec(
+        name="shared-gpu-task",
+        execution=ExecutionSpec(argv=["/bin/true"], cwd=str(tmp_path)),
+        resources=ResourceSpec(
+            gpu_count=1,
+            gpu_memory_min_mib=1_000,
+            gpu_exclusive=False,
+        ),
+    )
+
+    assert pool.reserve("task-1", task, worker_id="worker-1") is not None
+    assert pool.reserve("task-2", task, worker_id="worker-1") is not None
+    assert pool.reserve("task-3", task, worker_id="worker-1") is not None

@@ -10,6 +10,7 @@ Releases follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ### Added
 
 - Shared-filesystem task publication, worker registration, claiming, heartbeats, and recovery.
+- `dw agent -G/--gpu-max-tasks N` to cap concurrent attempts per GPU independently of `--max-tasks`.
 - Terminal task submission, inspection, cancellation, retry, and log streaming.
 - Optional API, Web, and TUI operator interfaces.
 - Isolated one-command installation with a post-install filesystem capability check.

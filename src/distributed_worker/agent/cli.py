@@ -32,6 +32,15 @@ def build_parser() -> argparse.ArgumentParser:
     )
     parser.add_argument("--max-tasks", "-x", type=int, help="Maximum concurrent tasks")
     parser.add_argument(
+        "-G",
+        "--gpu-max-tasks",
+        "--max-tasks-per-gpu",
+        dest="max_tasks_per_gpu",
+        type=int,
+        metavar="N",
+        help="Maximum concurrent tasks per GPU; 0 means unlimited",
+    )
+    parser.add_argument(
         "--queues", "-q", help="Comma-separated accepted queues (default: default)"
     )
     parser.add_argument(
@@ -98,6 +107,11 @@ def _foreground_main(values: list[str]) -> int:
                 args.max_tasks
                 if args.max_tasks is not None
                 else user_config.agent.max_concurrent_tasks
+            ),
+            max_tasks_per_gpu=(
+                args.max_tasks_per_gpu
+                if args.max_tasks_per_gpu is not None
+                else user_config.agent.max_tasks_per_gpu
             ),
             accepted_queues=accepted_queues,
             labels=labels,
