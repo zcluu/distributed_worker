@@ -21,35 +21,26 @@ jobs:
           python-version: "3.12"
           cache: pip
       - run: python -m pip install --upgrade pip
-      - run: python -m pip install -e '.[dev]' 2>&1 | tee -a "$GITHUB_STEP_SUMMARY"
+      - run: python -m pip install -e '.[dev]'
       - uses: actions/setup-node@v4
         with:
           node-version: "22"
           cache: npm
           cache-dependency-path: web/package-lock.json
-      - name: Web dependencies, tests and build
+      - name: Install Web dependencies
+        run: npm ci
         working-directory: web
-        run: |
-          for name in "npm ci" "npm test" "npm run build"; do
-            echo "::group::$name"
-            if ! bash -c "$name" > /tmp/web-step.log 2>&1; then
-              echo "::error::WEB_STEP_FAILED $name"
-              tail -35 /tmp/web-step.log | while IFS= read -r line; do echo "::error::$line"; done
-              exit 1
-            fi
-            tail -3 /tmp/web-step.log
-            echo "::endgroup::"
-          done
+      - name: Test Web console
+        run: npm test
+        working-directory: web
+      - name: Build Web console
+        run: npm run build
+        working-directory: web
       - run: python scripts/check_public_tree.py
       - run: python -m ruff check src tests scripts
       - run: python -m mypy src/distributed_worker
       - run: bash scripts/test_installer.sh
-      - run: |
-          if ! python scripts/verify_release.py > /tmp/verify.log 2>&1; then
-            echo "::error::VERIFY_RELEASE_FAILED"
-            tail -35 /tmp/verify.log | while IFS= read -r line; do echo "::error::$line"; done
-            exit 1
-          fi
+      - run: python scripts/verify_release.py
 
   tests:
     runs-on: ubuntu-latest
@@ -64,8 +55,8 @@ jobs:
           python-version: ${{ matrix.python-version }}
           cache: pip
       - run: python -m pip install --upgrade pip
-      - run: python -m pip install -e '.[dev]' 2>&1 | tee -a "$GITHUB_STEP_SUMMARY"
-      - run: python -m pytest -q 2>&1 | tee -a "$GITHUB_STEP_SUMMARY" | tail -5
+      - run: python -m pip install -e '.[dev]'
+      - run: python -m pytest -q
 
   installer:
     runs-on: ubuntu-latest
@@ -89,50 +80,3 @@ jobs:
           "$DW_INSTALL_DIR/bin/distributedworker-agent" --help
           "$DW_INSTALL_DIR/bin/distributedworker-api" --help
           "$DW_INSTALL_DIR/bin/distributedworker-tui" --help
-
-  probe-web-ci:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: "22"
-      - run: npm ci
-        working-directory: web
-
-  probe-web-test:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: "22"
-      - run: npm ci
-        working-directory: web
-      - run: npm test
-        working-directory: web
-
-  probe-web-build:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: "22"
-      - run: npm ci
-        working-directory: web
-      - run: npm run build
-        working-directory: web
-
-  probe-verify:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
-        with:
-          python-version: "3.12"
-      - uses: actions/setup-node@v4
-        with:
-          node-version: "22"
-      - run: python -m pip install --upgrade pip hatchling
-      - run: python scripts/verify_release.py

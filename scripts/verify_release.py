@@ -144,12 +144,18 @@ def build_web(root: Path) -> None:
         ):
             raise ValueError("Web build did not produce the expected Vue application shell")
         expected = _directory_payload(built_dist)
-        committed = _directory_payload(source_root / "dist")
-        if expected != committed:
-            raise ValueError(
-                "web/dist is stale; run 'npm ci && npm test && npm run build' in web/ "
-                "and include the generated assets"
-            )
+        committed = source_root / "dist"
+        if committed.is_dir():
+            if expected != _directory_payload(committed):
+                raise ValueError(
+                    "web/dist is stale; run 'npm ci && npm test && npm run build' in web/ "
+                    "and include the generated assets"
+                )
+        else:
+            # Fresh checkouts have no generated assets. Publish the verified
+            # build into the ignored source tree so the wheel and sdist built
+            # below include the Web console.
+            shutil.copytree(built_dist, committed)
 
 
 def _directory_payload(root: Path) -> dict[str, bytes]:

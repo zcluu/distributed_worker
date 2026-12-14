@@ -23,6 +23,7 @@ Releases follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- Release verification now builds the Web console in a fresh checkout before packaging instead of rejecting the missing generated assets.
 - Console refreshes no longer reset table scroll or rebuild unchanged widgets, which made the view jump up and down every two seconds.
 - Building and installing from a checkout without `web/dist` no longer fails; the Web console is bundled only when it has been built.
 - Slow launch authorization no longer trips the wrapper watchdog and misclassifies tasks as `LAUNCH_ERROR`.
