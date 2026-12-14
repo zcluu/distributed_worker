@@ -1,10 +1,12 @@
 # DistributedWorker
 
-DistributedWorker 是一个以终端为核心、由共享文件系统协调的多服务器实验执行器。多台服务器通过同一个 `DW_ROOT` 注册 Worker、发布任务、竞争认领、保存日志并恢复故障，不依赖常驻数据库、消息队列或 HTTP 调度服务。
+[中文](README.zh-CN.md)
 
-当前稳定执行模型面向 CPU 任务和单进程单 GPU 任务。多节点训练、DDP、gang scheduling 和跨 Worker 资源协同不属于本版本的公开接口。
+A terminal-first experiment runner for multiple servers, coordinated entirely through a shared filesystem. Workers register, tasks are published, work is claimed, logs are stored, and failures are recovered through a single `DW_ROOT`. No database, message broker, or HTTP scheduler is required.
 
-## 工作原理
+This release targets CPU tasks and single-process, single-GPU tasks. Multi-node training, DDP, gang scheduling, and cross-worker resource coordination are not part of the public interface.
+
+## How it works
 
 ```text
 dw run ----------------+
@@ -13,93 +15,87 @@ Worker Agent B --------+                      +-- optional Web/API
 Worker Agent C --------+
 ```
 
-- CLI 直接向共享目录原子发布任务；
-- Agent 通过共享目录注册、写入心跳并认领任务，不调用 API；
-- `mkdir`、原子 rename、文件锁、Worker session 和 claim token 共同约束认领与状态写回；
-- Agent 监督 wrapper 的本机匿名管道失联时，wrapper 会终止任务进程组；PID 与进程创建时间作为额外检查；
-- 每次执行使用独立 Attempt 目录，重试不会覆盖旧日志或结果；
-- TUI 与 Web/API 读取同一事实源，可以按需启动和停止。
+- The CLI publishes tasks atomically into the shared directory.
+- Agents register, heartbeat, and claim work through the same directory, without calling an API.
+- Claims are serialized with `mkdir`, atomic rename, file locks, worker sessions, and claim tokens.
+- If the Agent's supervision pipe disappears, the wrapper terminates the task's process group.
+- Every execution uses its own Attempt directory; retries never overwrite earlier logs or results.
+- The TUI and Web/API read the same source of truth and can be started or stopped independently.
 
-所有服务器必须以相同绝对路径访问共享队列和项目目录。
+All servers must access the queue and project directories at identical absolute paths.
 
-## 安装
+## Install
 
-需要 Python 3.12 或更高版本。在源码目录执行：
+Python 3.12 or newer is required. From the source directory:
 
 ```bash
 ./install-distributedworker
 ```
 
-安装器默认安装终端核心、TUI 和 Web/API，在用户数据目录创建隔离环境，并运行文件系统自检。它不安装 PyTorch、CUDA Toolkit 或任务项目依赖。
-
-默认位置：
+The installer creates an isolated environment with the CLI, TUI, and Web/API, then runs a filesystem self-check. It does not install PyTorch, CUDA, or project dependencies.
 
 ```text
 environment: ${XDG_DATA_HOME:-$HOME/.local/share}/distributedworker/venv
 commands:    ${XDG_BIN_HOME:-$HOME/.local/bin}
 ```
 
-仅安装核心功能：
+Terminal core only:
 
 ```bash
 ./install-distributedworker --extras core
 ```
 
-查看全部安装选项：
+All options:
 
 ```bash
 ./install-distributedworker --help
 ```
 
-## 初始化
+## Initialize
 
-首次使用时，在任意一台能够访问共享挂载的服务器初始化队列：
+Create the queue once on any server that can access the shared mount:
 
 ```bash
 dw init -r /shared/distributedworker
 ```
 
-该命令建立目录协议、验证共享存储与时钟门禁，并将根目录写入用户配置。只有
-`dw init` 会创建队列；其他 CLI 命令、TUI、Web/API 和 Agent 都会拒绝缺失、不完整或
-schema 不兼容的根目录，不会隐式创建或修复。配置文件已存在时，确认需要替换后使用
-`--force`。
+Only `dw init` creates a queue. Other commands, the TUI, the Web/API, and Agents refuse a missing, incomplete, or schema-incompatible root. Use `--force` to replace an existing configuration.
 
-在每台服务器上验证同一个挂载：
+Verify the same mount on every server:
 
 ```bash
 dw -r /shared/distributedworker queue doctor
 ```
 
-`queue doctor` 检查原子 JSON、同挂载目录 rename、排他目录创建、内核文件锁和本机相对共享存储的时钟偏差。默认允许的最大估算偏差为 5 秒；Agent 启动时执行同一时钟门禁，超限时拒绝注册和认领。生产环境还必须通过 NTP 或 chrony 保持所有服务器时间同步。
+`queue doctor` checks atomic JSON, same-mount rename, exclusive directory creation, kernel file locks, and clock skew relative to the shared storage. The default limit is 5 seconds; Agents apply the same check at startup. Keep servers synchronized with NTP or chrony.
 
-## 启动 Agent
+## Start an Agent
 
-初始化后，每台 Worker 服务器只需运行：
+On each worker server:
 
 ```bash
 dw agent start
 ```
 
-限制本机可供调度的设备和并发数：
+Restrict devices and concurrency:
 
 ```bash
-dw agent start -g 0,1 -x 2
+dw agent start -g 0,1 -x 2      # two GPUs, two tasks
+dw agent start -G 2             # two tasks per GPU, no total limit
 ```
 
-Agent 直接在共享目录注册。Web/API 是否运行不会影响 Worker 上线、任务认领或执行。
-前台诊断时可运行 `dw agent`；日常状态、日志与停止分别使用
-`dw agent status`、`dw agent logs -f` 和 `dw agent stop`。
+By default an Agent runs one task per visible GPU. Web/API availability does not affect worker registration, claiming, or execution. For foreground diagnostics run `dw agent`; use `dw agent status`, `dw agent logs -f`, and `dw agent stop` for day-to-day operation.
 
-## 提交任务
+## Submit tasks
 
-在所有 Worker 都能以相同路径访问的项目目录中提交 CPU 任务：
+Submit from a project directory that every worker can reach at the same path:
 
 ```bash
 cd /shared/projects/example
 dw-run -c 4 -M 8GiB -- python train.py --epochs 20
 ```
 
-提交单 GPU 任务：
+Single-GPU task:
 
 ```bash
 dw-run \
@@ -112,9 +108,9 @@ dw-run \
   -- python train.py --config configs/baseline.yaml
 ```
 
-`--` 后的内容作为 argv 数组执行，不经过 shell。未指定 `-C/--cwd` 时使用提交端当前目录的绝对路径。任务应将 checkpoint 和结果写入 Agent 注入的 `DW_OUTPUT_DIR`。
+Everything after `--` runs as an argv array, not through a shell. Without `-C/--cwd`, the absolute path of the submitting directory is used. Tasks should write checkpoints and results to the injected `DW_OUTPUT_DIR`.
 
-需要业务结果校验时，可直接使用完整 launcher 契约：
+Result validation:
 
 ```bash
 dw-run \
@@ -127,10 +123,9 @@ dw-run \
   -- python evaluate.py
 ```
 
-结果路径只能位于当前 Attempt 的 `output/` 内。等待模式返回任务退出状态；信号退出
-使用 shell 约定，例如 `SIGTERM` 返回 `143`。
+Result paths must stay inside the current Attempt's `output/` directory. Waiting mode returns the task exit status; signal exits follow shell conventions, for example `SIGTERM` returns `143`.
 
-后台提交与管理：
+Background submission and management:
 
 ```bash
 dw-run -d -- python evaluate.py
@@ -147,33 +142,28 @@ dw task cancel <task-id> --reason "superseded"
 dw console
 ```
 
-TUI 直接读取共享目录，不依赖 API。它提供 Tasks、Workers、Attempts 和 Logs
-视图，可提交 CPU/单 GPU 任务，并可取消或重试任务。Workers 视图显示在线状态、
-资源和当前任务，也可通过共享控制文件恢复、排空或停止 Worker。退出 TUI 不会停止
-Agent 或任务。
+The TUI reads the shared directory directly and does not need the API. It provides Tasks, Workers, Attempts, and Logs views, can submit CPU and single-GPU tasks, and can cancel or retry tasks. The Workers view shows status, resources, and current tasks, and can resume, drain, or stop a worker through shared control files. Quitting the TUI never stops Agents or tasks.
 
-## Web 与 API
+## Web and API
 
 ```bash
 dw web
 ```
 
-默认地址：
+- Console: `http://127.0.0.1:8765/`
+- OpenAPI: `http://127.0.0.1:8765/api/v1/docs`
 
-- Web 控制台：`http://127.0.0.1:8765/`
-- OpenAPI：`http://127.0.0.1:8765/api/v1/docs`
-
-绑定非 loopback 地址时必须配置 Bearer token：
+A Bearer token is required when binding to a non-loopback address:
 
 ```bash
 dw web -H 0.0.0.0 --token "$DW_API_TOKEN"
 ```
 
-Web/API 可以在任何能够访问 `DW_ROOT` 的服务器启动。停止或迁移该服务不影响 Agent 和任务。
+The Web/API can run on any server that can access `DW_ROOT`. Stopping or moving it does not affect Agents or tasks.
 
-## 共享目录权限
+## Shared directory permissions
 
-生产部署应使用专用 Unix 组，并在所有服务器保持一致的 UID/GID 映射：
+Use a dedicated Unix group with identical UID/GID mapping on all servers:
 
 ```bash
 sudo groupadd --force distributedworker
@@ -181,27 +171,20 @@ sudo install -d -m 2770 -g distributedworker /shared/distributedworker
 umask 0007
 ```
 
-应在 `dw init` 前完成目录准备，并将提交用户和 Agent 服务账户加入该组。DistributedWorker 对新共享目录和文件分别强制 `2770` 与 `0660`，不依赖调用进程的 `umask`；任务 wrapper 以 `0007` 启动用户进程。服务管理器仍应将 `UMask=0007` 作为防御性默认值。已有对象不会被递归修改，升级前应单独审计旧权限。NFS 环境还需确认服务端导出权限、身份映射和 root-squash 策略与运行账户一致。
+Prepare the directory before `dw init` and add submitters and Agent service accounts to the group. DistributedWorker enforces `2770` on new directories and `0660` on new files regardless of the caller's umask, and starts task wrappers with `0007`. Existing objects are not modified recursively; audit permissions before upgrading. On NFS, also verify export permissions, identity mapping, and root-squash policy.
 
-## 文档
+## Documentation
 
-完整文档从 [docs/index.md](docs/index.md) 开始，包含：
-
-- [安装](docs/getting-started/installation.md)、[初始化](docs/getting-started/initialization.md)与[快速开始](docs/getting-started/quickstart.md)；
-- [命令行参考](docs/user-guide/cli.md)与[工作目录、日志和输出](docs/user-guide/paths-and-output.md)；
-- [共享文件系统架构](docs/architecture/shared-filesystem.md)与[故障恢复](docs/architecture/failure-recovery.md)；
-- [TUI](docs/user-guide/tui.md)、[Web/API](docs/user-guide/web-api.md)、[运维](docs/operations/operations.md)和[安全](docs/operations/security.md)。
-
-本地构建文档站：
+Full documentation starts at [docs/index.md](docs/index.md). Build the site locally:
 
 ```bash
 python -m pip install --requirement requirements-docs.txt
 mkdocs build --strict
 ```
 
-默认分支的文档工作流会将同一站点发布到 GitHub Pages。
+The documentation workflow publishes the site to GitHub Pages from the default branch.
 
-## 开发验证
+## Development
 
 ```bash
 ruff check src tests scripts
@@ -213,4 +196,4 @@ python scripts/verify_release.py
 mkdocs build --strict
 ```
 
-真实共享存储和 GPU 验收需要显式测试环境，详见[测试文档](docs/development/testing.md)。
+Real shared-storage and GPU acceptance tests need an explicit environment; see [testing](docs/development/testing.md).
