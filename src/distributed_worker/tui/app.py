@@ -10,6 +10,7 @@ from textual import events, work
 from textual.app import App, ComposeResult
 from textual.binding import Binding
 from textual.containers import Horizontal, Vertical, VerticalScroll
+from textual.coordinate import Coordinate
 from textual.screen import ModalScreen
 from textual.widgets import (
     Button,
@@ -298,12 +299,10 @@ class DistributedWorkerTUI(App[None]):
 
     #task-summary {
         width: 100%;
-        height: auto;
-        min-height: 3;
-        max-height: 7;
+        height: 5;
         padding: 0 1;
         background: $panel;
-        overflow-x: hidden;
+        overflow: hidden;
     }
 
     #attempt-controls,
@@ -343,7 +342,7 @@ class DistributedWorkerTUI(App[None]):
     }
 
     Screen.-narrow #task-summary {
-        max-height: 5;
+        height: 5;
     }
 
     Screen.-narrow #attempt-select {
@@ -406,6 +405,8 @@ class DistributedWorkerTUI(App[None]):
         self._refresh_in_progress = False
         self._last_error: str | None = None
         self._last_action = "Ready"
+        self._table_signatures: dict[str, tuple[tuple[str, ...], ...]] = {}
+        self._text_signatures: dict[str, object] = {}
 
     @property
     def selected_task_id(self) -> str | None:
@@ -574,26 +575,68 @@ class DistributedWorkerTUI(App[None]):
         self._render_log(log)
         self._render_status()
 
-    def _render_tasks(self) -> None:
-        table = self.query_one("#tasks-table", DataTable)
+    def _sync_table(
+        self,
+        table: DataTable[Any],
+        name: str,
+        rows: list[tuple[str, ...]],
+        keys: list[str],
+        selected_row: int | None,
+    ) -> None:
+        """Update a table without rebuilding it when only cell values change.
+
+        A full ``clear`` collapses the virtual height, which resets the scroll
+        offset and makes the view jump to the top on every refresh. Rows are
+        therefore patched in place while the row keys keep their order, and the
+        previous scroll offset is restored for the rarer structural changes.
+        """
+        signature = tuple(rows)
+        if self._table_signatures.get(name) == signature:
+            return
+        self._table_signatures[name] = signature
+        existing = [str(row_key.value) for row_key in table.rows]
+        if existing == keys and table.row_count == len(rows):
+            for row_index, values in enumerate(rows):
+                for column_index, value in enumerate(values):
+                    coordinate = Coordinate(row_index, column_index)
+                    if table.get_cell_at(coordinate) != value:
+                        table.update_cell_at(
+                            coordinate,
+                            value,
+                            update_width=False,
+                        )
+            return
+        scroll_y = table.scroll_offset.y
         with table.prevent(DataTable.RowHighlighted):
             table.clear()
-            selected_row: int | None = None
-            for index, item in enumerate(self._snapshot.tasks):
-                task_id = str(item["task_id"])
-                if task_id == self._selected_task_id:
-                    selected_row = index
-                table.add_row(
+            for values, key in zip(rows, keys, strict=True):
+                table.add_row(*values, key=key)
+            if selected_row is not None:
+                table.move_cursor(row=selected_row, scroll=False)
+        if scroll_y:
+            table.scroll_to(y=scroll_y, animate=False, force=True)
+
+    def _render_tasks(self) -> None:
+        table = self.query_one("#tasks-table", DataTable)
+        rows: list[tuple[str, ...]] = []
+        keys: list[str] = []
+        selected_row: int | None = None
+        for index, item in enumerate(self._snapshot.tasks):
+            task_id = str(item["task_id"])
+            if task_id == self._selected_task_id:
+                selected_row = index
+            rows.append(
+                (
                     _state_label(str(item.get("state", "UNKNOWN"))),
                     _compact_id(task_id),
                     str(item.get("project", "")),
                     str(item.get("name", "")),
                     str(item.get("attempt_count", 0)),
                     _short_time(item.get("updated_at")),
-                    key=task_id,
                 )
-            if selected_row is not None:
-                table.move_cursor(row=selected_row, scroll=False)
+            )
+            keys.append(task_id)
+        self._sync_table(table, "tasks", rows, keys, selected_row)
 
     def _render_workers(self) -> None:
         table = self.query_one("#workers-table", DataTable)
@@ -604,27 +647,26 @@ class DistributedWorkerTUI(App[None]):
                 if self._snapshot.workers
                 else None
             )
-        with table.prevent(DataTable.RowHighlighted):
-            table.clear()
-            selected_row: int | None = None
-            for index, item in enumerate(self._snapshot.workers):
-                worker_id = str(item.get("worker_id", ""))
-                if worker_id == self._selected_worker_id:
-                    selected_row = index
-                registration = _mapping(item.get("registration"))
-                heartbeat = _mapping(item.get("heartbeat"))
-                snapshot = _mapping(heartbeat.get("snapshot"))
-                gpus = snapshot.get("gpus")
-                gpu_items = gpus if isinstance(gpus, list) else []
-                online_gpus = sum(
-                    bool(_mapping(gpu).get("available")) for gpu in gpu_items
-                )
-                active_tasks = item.get("active_tasks")
-                task_items = active_tasks if isinstance(active_tasks, list) else []
-                task_labels = [_worker_task_label(_mapping(task)) for task in task_items]
-                control = _mapping(item.get("control"))
-                desired_state = str(control.get("desired_state", "RUN"))
-                table.add_row(
+        rows: list[tuple[str, ...]] = []
+        keys: list[str] = []
+        selected_row: int | None = None
+        for index, item in enumerate(self._snapshot.workers):
+            worker_id = str(item.get("worker_id", ""))
+            if worker_id == self._selected_worker_id:
+                selected_row = index
+            registration = _mapping(item.get("registration"))
+            heartbeat = _mapping(item.get("heartbeat"))
+            snapshot = _mapping(heartbeat.get("snapshot"))
+            gpus = snapshot.get("gpus")
+            gpu_items = gpus if isinstance(gpus, list) else []
+            online_gpus = sum(bool(_mapping(gpu).get("available")) for gpu in gpu_items)
+            active_tasks = item.get("active_tasks")
+            task_items = active_tasks if isinstance(active_tasks, list) else []
+            task_labels = [_worker_task_label(_mapping(task)) for task in task_items]
+            control = _mapping(item.get("control"))
+            desired_state = str(control.get("desired_state", "RUN"))
+            rows.append(
+                (
                     f"{_state_label(str(item.get('status', 'UNKNOWN')))} / {desired_state}",
                     _compact_id(worker_id),
                     str(registration.get("hostname", "")),
@@ -632,32 +674,36 @@ class DistributedWorkerTUI(App[None]):
                     str(snapshot.get("cpu_available", "-")),
                     _format_mib(snapshot.get("ram_available_mib")),
                     f"{online_gpus}/{len(gpu_items)}" if gpu_items else "-",
-                    key=worker_id,
                 )
-            if selected_row is not None:
-                table.move_cursor(row=selected_row, scroll=False)
+            )
+            keys.append(worker_id)
+        self._sync_table(table, "workers", rows, keys, selected_row)
 
     def _render_task_summary(self) -> None:
         widget = self.query_one("#task-summary", Static)
         task = self._task_detail
         if task is None:
-            widget.update("No task selected")
+            text = "No task selected"
+        else:
+            spec = _mapping(task.get("spec"))
+            execution = _mapping(spec.get("execution"))
+            state = _mapping(task.get("state_record"))
+            argv = execution.get("argv")
+            command = " ".join(str(part) for part in argv) if isinstance(argv, list) else ""
+            lines = [
+                f"{task.get('task_id')}  {_state_label(str(task.get('state', 'UNKNOWN')))}",
+                f"{task.get('project', '')} / {task.get('name', '')}",
+                f"cwd: {execution.get('cwd', '')}",
+                f"cmd: {command}",
+            ]
+            failure = state.get("last_failure_reason")
+            if failure:
+                lines.append(f"failure: {failure} - {state.get('last_error', '')}")
+            text = "\n".join(lines)
+        if self._text_signatures.get("summary") == text:
             return
-        spec = _mapping(task.get("spec"))
-        execution = _mapping(spec.get("execution"))
-        state = _mapping(task.get("state_record"))
-        argv = execution.get("argv")
-        command = " ".join(str(part) for part in argv) if isinstance(argv, list) else ""
-        lines = [
-            f"{task.get('task_id')}  {_state_label(str(task.get('state', 'UNKNOWN')))}",
-            f"{task.get('project', '')} / {task.get('name', '')}",
-            f"cwd: {execution.get('cwd', '')}",
-            f"cmd: {command}",
-        ]
-        failure = state.get("last_failure_reason")
-        if failure:
-            lines.append(f"failure: {failure} - {state.get('last_error', '')}")
-        widget.update("\n".join(lines))
+        self._text_signatures["summary"] = text
+        widget.update(text)
 
     def _render_attempts(self) -> None:
         table = self.query_one("#attempts-table", DataTable)
@@ -666,18 +712,19 @@ class DistributedWorkerTUI(App[None]):
         attempt_items = attempts if isinstance(attempts, list) else []
         selected_row: int | None = None
         options: list[tuple[str, str]] = []
-        with table.prevent(DataTable.RowHighlighted):
-            table.clear()
-            for index, raw_attempt in enumerate(attempt_items):
-                attempt = _mapping(raw_attempt)
-                attempt_id = str(attempt.get("attempt_id", ""))
-                attempt_no = int(attempt.get("attempt_no", index + 1))
-                options.append((f"#{attempt_no}  {_compact_id(attempt_id)}", attempt_id))
-                if attempt_id == self._selected_attempt_id:
-                    selected_row = index
-                resources = _mapping(attempt.get("assigned_resources"))
-                gpu_ids = resources.get("gpu_uuids")
-                table.add_row(
+        rows: list[tuple[str, ...]] = []
+        keys: list[str] = []
+        for index, raw_attempt in enumerate(attempt_items):
+            attempt = _mapping(raw_attempt)
+            attempt_id = str(attempt.get("attempt_id", ""))
+            attempt_no = int(attempt.get("attempt_no", index + 1))
+            options.append((f"#{attempt_no}  {_compact_id(attempt_id)}", attempt_id))
+            if attempt_id == self._selected_attempt_id:
+                selected_row = index
+            resources = _mapping(attempt.get("assigned_resources"))
+            gpu_ids = resources.get("gpu_uuids")
+            rows.append(
+                (
                     str(attempt_no),
                     _state_label(str(attempt.get("state", "UNKNOWN"))),
                     _compact_id(attempt_id),
@@ -685,10 +732,13 @@ class DistributedWorkerTUI(App[None]):
                     str(len(gpu_ids)) if isinstance(gpu_ids, list) else "0",
                     _display_none(attempt.get("exit_code")),
                     str(attempt.get("failure_reason") or ""),
-                    key=attempt_id,
                 )
-            if selected_row is not None:
-                table.move_cursor(row=selected_row, scroll=False)
+            )
+            keys.append(attempt_id)
+        self._sync_table(table, "attempts", rows, keys, selected_row)
+        if self._text_signatures.get("attempt-options") == options:
+            return
+        self._text_signatures["attempt-options"] = list(options)
         selector = self.query_one("#attempt-select", Select)
         with selector.prevent(Select.Changed):
             selector.set_options(options or [("No attempts", "none")])
@@ -697,14 +747,24 @@ class DistributedWorkerTUI(App[None]):
     def _render_log(self, log: dict[str, Any] | None) -> None:
         view = self.query_one("#log-view", RichLog)
         path = self.query_one("#log-path", Static)
-        view.clear()
         if log is None or not log.get("attempt_id"):
-            path.update("No log selected")
-            view.write("No log is available for the selected task and attempt.")
+            path_text = "No log selected"
+            data = "No log is available for the selected task and attempt."
+        else:
+            path_text = str(log.get("path", ""))
+            raw = str(log.get("data", ""))
+            data = raw.rstrip("\n") if raw else "Log is empty."
+        signature = (path_text, data)
+        if self._text_signatures.get("log") == signature:
             return
-        path.update(str(log.get("path", "")))
-        data = str(log.get("data", ""))
-        view.write(data.rstrip("\n") if data else "Log is empty.")
+        self._text_signatures["log"] = signature
+        follow_tail = view.is_vertical_scroll_end
+        scroll_y = view.scroll_offset.y
+        path.update(path_text)
+        view.clear()
+        view.write(data)
+        if not follow_tail and scroll_y:
+            view.scroll_to(y=scroll_y, animate=False, force=True)
 
     def _render_status(self) -> None:
         online = sum(
@@ -718,6 +778,9 @@ class DistributedWorkerTUI(App[None]):
                 f"Queue: {self._root} | {len(self._snapshot.tasks)} tasks | "
                 f"{online}/{len(self._snapshot.workers)} workers online | {self._last_action}"
             )
+        if self._text_signatures.get("status") == text:
+            return
+        self._text_signatures["status"] = text
         self.query_one("#queue-status", Static).update(text)
 
     def on_data_table_row_highlighted(self, event: DataTable.RowHighlighted) -> None:

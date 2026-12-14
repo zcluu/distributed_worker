@@ -23,6 +23,7 @@ Releases follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- Console refreshes no longer reset table scroll or rebuild unchanged widgets, which made the view jump up and down every two seconds.
 - Building and installing from a checkout without `web/dist` no longer fails; the Web console is bundled only when it has been built.
 - Slow launch authorization no longer trips the wrapper watchdog and misclassifies tasks as `LAUNCH_ERROR`.
 - A workload terminated after the Agent stops supervising it is reported as `WORKER_LOST` instead of `NONZERO_EXIT`.

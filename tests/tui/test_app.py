@@ -397,3 +397,29 @@ def test_refresh_preserves_explicit_task_selection(tmp_path: Path) -> None:
             assert table.cursor_row == table.get_row_index(older_id)
 
     asyncio.run(scenario())
+
+
+def test_refresh_keeps_table_scroll_position(tmp_path: Path) -> None:
+    async def scenario() -> None:
+        root = tmp_path / "queue"
+        queue = FilesystemQueue(root)
+        for index in range(30):
+            queue.submit(_spec(tmp_path, name=f"task-{index}"))
+        app = DistributedWorkerTUI(root, refresh_interval_seconds=60)
+
+        async with app.run_test(size=(100, 12)) as pilot:
+            await _settle(app)
+            table = app.query_one("#tasks-table", DataTable)
+            table.scroll_to(y=5, animate=False)
+            await pilot.pause()
+            scroll_before = table.scroll_offset.y
+            rows_before = table.row_count
+            assert scroll_before > 0
+
+            app.action_refresh()
+            await _settle(app)
+
+            assert table.row_count == rows_before
+            assert table.scroll_offset.y == scroll_before
+
+    asyncio.run(scenario())
