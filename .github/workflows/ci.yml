@@ -27,20 +27,29 @@ jobs:
           node-version: "22"
           cache: npm
           cache-dependency-path: web/package-lock.json
-      - name: Install Web dependencies
-        run: npm ci
+      - name: Web dependencies, tests and build
         working-directory: web
-      - name: Test Web console
-        run: npm test
-        working-directory: web
-      - name: Build Web console
-        run: npm run build
-        working-directory: web
+        run: |
+          for name in "npm ci" "npm test" "npm run build"; do
+            echo "::group::$name"
+            if ! bash -c "$name" > /tmp/web-step.log 2>&1; then
+              echo "::error::WEB_STEP_FAILED $name"
+              tail -35 /tmp/web-step.log | while IFS= read -r line; do echo "::error::$line"; done
+              exit 1
+            fi
+            tail -3 /tmp/web-step.log
+            echo "::endgroup::"
+          done
       - run: python scripts/check_public_tree.py
       - run: python -m ruff check src tests scripts
       - run: python -m mypy src/distributed_worker
       - run: bash scripts/test_installer.sh
-      - run: python scripts/verify_release.py
+      - run: |
+          if ! python scripts/verify_release.py > /tmp/verify.log 2>&1; then
+            echo "::error::VERIFY_RELEASE_FAILED"
+            tail -35 /tmp/verify.log | while IFS= read -r line; do echo "::error::$line"; done
+            exit 1
+          fi
 
   tests:
     runs-on: ubuntu-latest
