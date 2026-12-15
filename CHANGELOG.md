@@ -19,6 +19,7 @@ Releases follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
+- GPU selection now spreads attempts across the least-loaded eligible GPU instead of filling one card to the per-GPU cap before moving to the next.
 - Agent concurrency now defaults to one task per visible GPU when neither `-x` nor `-G` is set. `-x` alone controls the total, `-G` alone derives the total, and specifying both applies both limits.
 
 ### Fixed

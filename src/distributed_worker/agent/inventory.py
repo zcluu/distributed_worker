@@ -244,7 +244,7 @@ class ResourcePool:
         for reservation in self._reservations.values():
             for uuid in reservation.assigned.gpu_uuids:
                 active_by_gpu.setdefault(uuid, []).append(reservation)
-        candidates: list[tuple[int, str]] = []
+        candidates: list[tuple[int, int, str]] = []
         for status in snapshot.gpus:
             device = devices.get(status.uuid)
             if device is None or not status.available:
@@ -268,11 +268,14 @@ class ResourcePool:
                 continue
             if any(item.gpu_exclusive for item in active):
                 continue
-            candidates.append((device.total_memory_mib, status.uuid))
+            # Prefer the least-loaded GPU first so attempts spread across
+            # devices instead of filling one card to the per-GPU cap before
+            # touching the next. Memory size is only a tiebreaker.
+            candidates.append((len(active), device.total_memory_mib, status.uuid))
         candidates.sort()
         if len(candidates) < resources.gpu_count:
             return None
-        return [uuid for _memory, uuid in candidates[: resources.gpu_count]]
+        return [uuid for _count, _memory, uuid in candidates[: resources.gpu_count]]
 
 
 def _select_devices(devices: list[GPUDevice], selectors: list[str]) -> list[GPUDevice]:
