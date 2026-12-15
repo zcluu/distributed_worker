@@ -20,6 +20,7 @@ Releases follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ### Changed
 
 - GPU selection now spreads attempts across the least-loaded eligible GPU instead of filling one card to the per-GPU cap before moving to the next.
+- GPU assignments now use a short cooldown (`--gpu-assign-cooldown-seconds`, default 5s) so consecutive tasks prefer other cards while the previous task is still starting, falling back to the least-loaded/smallest GPU when all are cooling down.
 - Agent concurrency now defaults to one task per visible GPU when neither `-x` nor `-G` is set. `-x` alone controls the total, `-G` alone derives the total, and specifying both applies both limits.
 
 ### Fixed

@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import threading
+import time
 from dataclasses import dataclass
 from typing import Any
 
@@ -155,13 +156,18 @@ class ResourcePool:
         labels: dict[str, str],
         *,
         max_tasks_per_gpu: int = 0,
+        gpu_assign_cooldown_seconds: float = 5.0,
     ) -> None:
         if max_tasks_per_gpu < 0:
             raise ValueError("max_tasks_per_gpu must be non-negative")
+        if gpu_assign_cooldown_seconds < 0:
+            raise ValueError("gpu_assign_cooldown_seconds must be non-negative")
         self.inventory = inventory
         self.labels = labels
         self.max_tasks_per_gpu = max_tasks_per_gpu
+        self.gpu_assign_cooldown_seconds = gpu_assign_cooldown_seconds
         self._reservations: dict[str, LocalReservation] = {}
+        self._last_assignment: dict[str, float] = {}
         self._lock = threading.Lock()
 
     def reserve(self, key: str, task: TaskSpec, *, worker_id: str) -> AssignedResources | None:
@@ -244,7 +250,8 @@ class ResourcePool:
         for reservation in self._reservations.values():
             for uuid in reservation.assigned.gpu_uuids:
                 active_by_gpu.setdefault(uuid, []).append(reservation)
-        candidates: list[tuple[int, int, str]] = []
+        now = time.monotonic()
+        candidates: list[tuple[int, int, int, str]] = []
         for status in snapshot.gpus:
             device = devices.get(status.uuid)
             if device is None or not status.available:
@@ -268,14 +275,29 @@ class ResourcePool:
                 continue
             if any(item.gpu_exclusive for item in active):
                 continue
-            # Prefer the least-loaded GPU first so attempts spread across
-            # devices instead of filling one card to the per-GPU cap before
-            # touching the next. Memory size is only a tiebreaker.
-            candidates.append((len(active), device.total_memory_mib, status.uuid))
+            # A freshly assigned GPU is de-prioritized for a short cooldown so
+            # consecutive attempts spread across devices while each task is
+            # still starting up. The cooldown is a soft preference: when every
+            # eligible GPU is cooling down, the least-loaded one still wins.
+            cooling_down = (
+                now - self._last_assignment.get(status.uuid, 0.0)
+                < self.gpu_assign_cooldown_seconds
+            )
+            candidates.append(
+                (
+                    int(cooling_down),
+                    len(active),
+                    device.total_memory_mib,
+                    status.uuid,
+                )
+            )
         candidates.sort()
         if len(candidates) < resources.gpu_count:
             return None
-        return [uuid for _count, _memory, uuid in candidates[: resources.gpu_count]]
+        selected = [uuid for *_keys, uuid in candidates[: resources.gpu_count]]
+        for uuid in selected:
+            self._last_assignment[uuid] = now
+        return selected
 
 
 def _select_devices(devices: list[GPUDevice], selectors: list[str]) -> list[GPUDevice]:

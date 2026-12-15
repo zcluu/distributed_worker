@@ -46,6 +46,7 @@ class AgentDaemon:
             self.inventory,
             settings.labels,
             max_tasks_per_gpu=self.max_tasks_per_gpu,
+            gpu_assign_cooldown_seconds=settings.gpu_assign_cooldown_seconds,
         )
         self.stop_event = threading.Event()
         self.force_stop_event = threading.Event()

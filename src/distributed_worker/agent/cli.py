@@ -51,6 +51,12 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument(
         "--label", action="append", default=[], metavar="KEY=VALUE", help="Worker label"
     )
+    parser.add_argument(
+        "--gpu-assign-cooldown-seconds",
+        type=float,
+        default=5.0,
+        help="Seconds to prefer other GPUs after an assignment (default: 5; 0 disables)",
+    )
     parser.add_argument("--poll-seconds", type=float, default=1.0)
     parser.add_argument("--heartbeat-seconds", type=float, default=10.0)
     parser.add_argument("--claim-stale-seconds", type=float, default=90.0)
@@ -120,6 +126,11 @@ def _foreground_main(values: list[str]) -> int:
             ),
             accepted_queues=accepted_queues,
             labels=labels,
+            gpu_assign_cooldown_seconds=(
+                args.gpu_assign_cooldown_seconds
+                if args.gpu_assign_cooldown_seconds is not None
+                else user_config.agent.gpu_assign_cooldown_seconds
+            ),
             poll_interval_seconds=args.poll_seconds,
             heartbeat_interval_seconds=args.heartbeat_seconds,
             claim_stale_seconds=args.claim_stale_seconds,

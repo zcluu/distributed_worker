@@ -89,6 +89,7 @@ dw agent logs [-r ROOT] [-w ID] [-f]       # 固定 Agent 日志
 | `-g, --gpus LIST` | GPU 索引/标识列表或 `all` | 配置文件或 `all` |
 | `-x, --max-tasks N` | 最大并发任务数 | 未指定时按 `-G` 与可见 GPU 数推导 |
 | `-G, --gpu-max-tasks N` | 每张 GPU 最多并发任务数；`0` 表示不限制（`--max-tasks-per-gpu` 为兼容别名） | 未指定时：有 `-x` 则每卡不限；两者都未指定则每卡 `1` |
+| `--gpu-assign-cooldown-seconds SEC` | 刚分配过的 GPU 冷却时间，期间优先选其他卡；`0` 表示禁用 | `5` |
 | `-q, --queues LIST` | 接受的逗号分隔队列 | `default` |
 | `--label KEY=VALUE` | Worker 标签，可重复 | 无 |
 | `--poll-seconds SEC` | 队列扫描周期 | `1` |

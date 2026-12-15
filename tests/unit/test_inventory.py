@@ -155,6 +155,56 @@ def test_reserve_spreads_shared_tasks_across_gpus_before_refilling(tmp_path) -> 
     ) == 2
 
 
+def test_assign_cooldown_prefers_other_gpus_even_when_load_is_equal(tmp_path) -> None:
+    """A just-assigned GPU is de-prioritized until its cooldown expires."""
+    inventory = cast(HostInventory, _TwoGpuInventory())
+    pool = ResourcePool(
+        inventory,
+        labels={},
+        max_tasks_per_gpu=5,
+        gpu_assign_cooldown_seconds=5.0,
+    )
+    task = TaskSpec(
+        name="shared-gpu-task",
+        execution=ExecutionSpec(argv=["/bin/true"], cwd=str(tmp_path)),
+        resources=ResourceSpec(gpu_count=1, gpu_memory_min_mib=1_000),
+    )
+
+    first = pool.reserve("task-1", task, worker_id="worker-1")
+    assert first is not None
+    pool.release("task-1")
+
+    # Both GPUs are now idle; without the cooldown the same card would win
+    # again because memory and UUID order are unchanged.
+    second = pool.reserve("task-2", task, worker_id="worker-1")
+
+    assert second is not None
+    assert second.gpu_uuids != first.gpu_uuids
+
+
+def test_assign_cooldown_zero_falls_back_to_load_then_memory(tmp_path) -> None:
+    """With cooldown disabled, the least-loaded then smallest GPU wins."""
+    inventory = cast(HostInventory, _TwoGpuInventory())
+    pool = ResourcePool(
+        inventory,
+        labels={},
+        max_tasks_per_gpu=5,
+        gpu_assign_cooldown_seconds=0,
+    )
+    task = TaskSpec(
+        name="shared-gpu-task",
+        execution=ExecutionSpec(argv=["/bin/true"], cwd=str(tmp_path)),
+        resources=ResourceSpec(gpu_count=1, gpu_memory_min_mib=1_000),
+    )
+
+    first = pool.reserve("task-1", task, worker_id="worker-1")
+    second = pool.reserve("task-2", task, worker_id="worker-1")
+
+    assert first is not None and second is not None
+    # Cooldown off + equal memory: the second card has fewer assignments.
+    assert first.gpu_uuids != second.gpu_uuids
+
+
 def test_max_tasks_per_gpu_zero_keeps_unlimited_sharing(tmp_path) -> None:
     inventory = cast(HostInventory, _FixedInventory())
     pool = ResourcePool(inventory, labels={})
